@@ -1,0 +1,23 @@
+digraph "bubble_sort" {
+  node [shape=box, fontname="monospace"];
+  "entry" [label="entry:\l%t1 = len a\ln = copy %t1\li = copy 0\ljmp while1\l"];
+  "while1" [label="while1:\l%t2 = lt i, n\lbr %t2, body2, endwhile3\l"];
+  "body2" [label="body2:\lj = copy 0\ljmp while4\l"];
+  "while4" [label="while4:\l%t3 = add j, 1\l%t4 = sub n, i\l%t5 = lt %t3, %t4\lbr %t5, body5, endwhile6\l"];
+  "body5" [label="body5:\l%t6 = load a, j\l%t7 = add j, 1\l%t8 = load a, %t7\l%t9 = gt %t6, %t8\lbr %t9, then7, endif8\l"];
+  "then7" [label="then7:\l%t10 = add j, 1\l%t11 = call swap(a, j, %t10)\la = copy %t11\ljmp endif8\l"];
+  "endif8" [label="endif8:\l%t12 = add j, 1\lj = copy %t12\ljmp while4\l"];
+  "endwhile6" [label="endwhile6:\l%t13 = add i, 1\li = copy %t13\ljmp while1\l"];
+  "endwhile3" [label="endwhile3:\l%t14 = call is_sorted(a)\l%t15 = eq %t14, 1\lassert %t15\lr = copy a\lret r\l"];
+  "entry" -> "while1";
+  "while1" -> "body2" [label="T"];
+  "while1" -> "endwhile3" [label="F"];
+  "body2" -> "while4";
+  "while4" -> "body5" [label="T"];
+  "while4" -> "endwhile6" [label="F"];
+  "body5" -> "then7" [label="T"];
+  "body5" -> "endif8" [label="F"];
+  "then7" -> "endif8";
+  "endif8" -> "while4";
+  "endwhile6" -> "while1";
+}

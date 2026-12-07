@@ -1,0 +1,10 @@
+function sum(a: int[], n: int) returns (s: int)
+  requires n >= 0 and length(a) >= n
+{
+  s = 0;
+  i = 0;                      // type of i is inferred: int
+  while (i < n) invariant i <= n {
+    s = s + a[i];
+    i = i + 1;
+  }
+}

@@ -1,0 +1,43 @@
+// Bubble sort + helper functions. Comments must be ASCII (lexer limitation).
+
+function swap(a: int[], i: int, j: int) returns (r: int[])
+  requires 0 <= i and i < length(a)
+  requires 0 <= j and j < length(a)
+{
+  tmp = a[i];          // type of tmp is inferred: int
+  a[i] = a[j];         // array update (sugar for functional copy)
+  a[j] = tmp;
+  r = a;
+}
+
+function is_sorted(a: int[]) returns (ok: int)
+{
+  ok = 1;
+  i = 0;
+  while (i + 1 < length(a)) invariant 0 <= i
+  {
+    if (a[i] > a[i + 1]) ok = 0;
+    i = i + 1;
+  }
+}
+
+function bubble_sort(a: int[]) returns (r: int[])
+  ensures forall k: int | 0 <= k and k + 1 < length(r) => r[k] <= r[k + 1]
+{
+  n: int = length(a);
+  i = 0;
+  while (i < n) invariant 0 <= i and i <= n
+  {
+    j = 0;
+    while (j + 1 < n - i)
+    {
+      if (a[j] > a[j + 1]) {
+        a = swap(a, j, j + 1);
+      }
+      j = j + 1;
+    }
+    i = i + 1;
+  }
+  assert is_sorted(a) == 1;
+  r = a;
+}

@@ -1,0 +1,15 @@
+digraph "calc" {
+  node [shape=box, fontname="monospace"];
+  "entry" [label="entry:\lb = copy x\l%t5 = add x, 14\l%t7 = mul %t5, %t5\l%t13 = add %t7, %t7\lr = copy %t13\l%t15 = gt x, 0\lbr %t15, sc7, sc6\l"];
+  "sc7" [label="sc7:\l%t16 = lt x, 100\lbr %t16, then4, sc6\l"];
+  "sc6" [label="sc6:\l%t17 = eq x, 5\lbr %t17, then4, endif5\l"];
+  "then4" [label="then4:\l%t18 = add r, b\lr = copy %t18\ljmp endif5\l"];
+  "endif5" [label="endif5:\lret r\l"];
+  "entry" -> "sc7" [label="T"];
+  "entry" -> "sc6" [label="F"];
+  "sc7" -> "then4" [label="T"];
+  "sc7" -> "sc6" [label="F"];
+  "sc6" -> "then4" [label="T"];
+  "sc6" -> "endif5" [label="F"];
+  "then4" -> "endif5";
+}

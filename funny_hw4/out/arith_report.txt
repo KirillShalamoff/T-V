@@ -1,0 +1,105 @@
+=== IR до оптимизаций ===
+func calc(x: int) -> (r: int)
+  entry:
+    r = copy 0
+    %t1 = mul 3, 4
+    %t2 = add 2, %t1
+    a = copy %t2
+    %t3 = mul x, 1
+    %t4 = add %t3, 0
+    b = copy %t4
+    %t5 = add x, a
+    %t6 = add x, a
+    %t7 = mul %t5, %t6
+    c = copy %t7
+    %t8 = add x, a
+    %t9 = add x, a
+    %t10 = mul %t8, %t9
+    d = copy %t10
+    %t11 = mul x, 99
+    unused = copy %t11
+    %t12 = gt a, 10
+    br %t12, then1, else3
+  then1:
+    %t13 = add c, d
+    %t14 = sub %t13, 0
+    r = copy %t14
+    jmp endif2
+  else3:
+    r = copy 0
+    jmp endif2
+  endif2:
+    %t15 = gt x, 0
+    br %t15, sc7, sc6
+  sc7:
+    %t16 = lt x, 100
+    br %t16, then4, sc6
+  sc6:
+    %t17 = eq x, 5
+    br %t17, then4, endif5
+  then4:
+    %t18 = add r, b
+    r = copy %t18
+    jmp endif5
+  endif5:
+    ret r
+
+func fact(n: int) -> (r: int)
+  entry:
+    r = copy 0
+    r = copy 1
+    jmp while1
+  while1:
+    %t1 = gt n, 1
+    br %t1, body2, endwhile3
+  body2:
+    %t2 = mul r, n
+    r = copy %t2
+    %t3 = sub n, 1
+    n = copy %t3
+    jmp while1
+  endwhile3:
+    ret r
+
+=== IR после оптимизаций (fold, cse, dce, cfg) ===
+func calc(x: int) -> (r: int)
+  entry:
+    b = copy x
+    %t5 = add x, 14
+    %t7 = mul %t5, %t5
+    %t13 = add %t7, %t7
+    r = copy %t13
+    %t15 = gt x, 0
+    br %t15, sc7, sc6
+  sc7:
+    %t16 = lt x, 100
+    br %t16, then4, sc6
+  sc6:
+    %t17 = eq x, 5
+    br %t17, then4, endif5
+  then4:
+    %t18 = add r, b
+    r = copy %t18
+    jmp endif5
+  endif5:
+    ret r
+
+func fact(n: int) -> (r: int)
+  entry:
+    r = copy 1
+    jmp while1
+  while1:
+    %t1 = gt n, 1
+    br %t1, body2, endwhile3
+  body2:
+    %t2 = mul r, n
+    r = copy %t2
+    %t3 = sub n, 1
+    n = copy %t3
+    jmp while1
+  endwhile3:
+    ret r
+
+=== Метрики (до -> после) ===
+calc: блоки 8->5, инструкции 35->15, временные 18->7, цветов 2->1
+fact: блоки 4->4, инструкции 11->10, временные 3->3, цветов 1->1

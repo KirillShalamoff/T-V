@@ -1,0 +1,16 @@
+digraph "is_sorted" {
+  node [shape=box, fontname="monospace"];
+  "entry" [label="entry:\lok = copy 0\lok = copy 1\li = copy 0\ljmp while1\l"];
+  "while1" [label="while1:\l%t1 = add i, 1\l%t2 = len a\l%t3 = lt %t1, %t2\lbr %t3, body2, endwhile3\l"];
+  "body2" [label="body2:\l%t4 = load a, i\l%t5 = add i, 1\l%t6 = load a, %t5\l%t7 = gt %t4, %t6\lbr %t7, then4, endif5\l"];
+  "then4" [label="then4:\lok = copy 0\ljmp endif5\l"];
+  "endif5" [label="endif5:\l%t8 = add i, 1\li = copy %t8\ljmp while1\l"];
+  "endwhile3" [label="endwhile3:\lret ok\l"];
+  "entry" -> "while1";
+  "while1" -> "body2" [label="T"];
+  "while1" -> "endwhile3" [label="F"];
+  "body2" -> "then4" [label="T"];
+  "body2" -> "endif5" [label="F"];
+  "then4" -> "endif5";
+  "endif5" -> "while1";
+}

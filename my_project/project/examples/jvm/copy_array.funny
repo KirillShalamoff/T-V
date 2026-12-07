@@ -1,0 +1,6 @@
+function copy_demo() returns original: int[] {
+  var source: int[] = [10, 20];
+  var copy: int[] = source;
+  copy[0] = 99;
+  original = source;
+}

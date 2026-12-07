@@ -1,0 +1,13 @@
+function sum_to(n: int) returns total: int
+  requires n >= 0
+  ensures total >= 0
+{
+  var i: int = 0;
+  total = 0;
+  while (i < n) invariant i <= n {
+    i = i + 1;
+    total = total + i;
+  }
+  assert total >= 0;
+  assume n >= 0;
+}

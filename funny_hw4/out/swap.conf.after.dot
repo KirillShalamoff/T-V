@@ -1,0 +1,12 @@
+graph "swap_conflicts" {
+  node [style=filled];
+  "%t1" [label="%t1\nc0", fillcolor="#ff9999"];
+  "%t2" [label="%t2\nc1", fillcolor="#99ccff"];
+  "%t3" [label="%t3\nc2", fillcolor="#99ff99"];
+  "%t4" [label="%t4\nc2", fillcolor="#99ff99"];
+  "%t1" -- "%t2";
+  "%t1" -- "%t3";
+  "%t1" -- "%t4";
+  "%t2" -- "%t3";
+  "%t2" -- "%t4";
+}

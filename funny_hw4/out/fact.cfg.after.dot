@@ -1,0 +1,11 @@
+digraph "fact" {
+  node [shape=box, fontname="monospace"];
+  "entry" [label="entry:\lr = copy 1\ljmp while1\l"];
+  "while1" [label="while1:\l%t1 = gt n, 1\lbr %t1, body2, endwhile3\l"];
+  "body2" [label="body2:\l%t2 = mul r, n\lr = copy %t2\l%t3 = sub n, 1\ln = copy %t3\ljmp while1\l"];
+  "endwhile3" [label="endwhile3:\lret r\l"];
+  "entry" -> "while1";
+  "while1" -> "body2" [label="T"];
+  "while1" -> "endwhile3" [label="F"];
+  "body2" -> "while1";
+}

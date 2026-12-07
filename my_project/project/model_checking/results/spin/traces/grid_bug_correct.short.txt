@@ -1,0 +1,27 @@
+B6 READ  -> tmp=16
+B4 READ  -> tmp=19
+B4 WRITE IN=0 -> 19
+B3 READ  -> tmp=23
+B2 READ  -> tmp=0
+B3 WRITE IN=0 -> 23
+B4 READ  -> tmp=23
+B4 WRITE IN=19 -> 23
+B3 READ  -> tmp=23
+B2 WRITE IN=0 -> 0
+B1 READ  -> tmp=9
+B6 WRITE IN=0 -> 16
+B1 WRITE IN=0 -> 9
+B5 READ  -> tmp=9
+B0 READ  -> tmp=8
+B0 WRITE IN=0 -> 8
+B5 WRITE IN=0 -> 9
+B3 WRITE IN=23 -> 23
+spin: trail ends after 63 steps
+Итоговые значения IN:
+  IN[0] = 8
+  IN[1] = 9
+  IN[2] = 0
+  IN[3] = 23
+  IN[4] = 23
+  IN[5] = 9
+  IN[6] = 16

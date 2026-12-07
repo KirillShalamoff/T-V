@@ -1,0 +1,6 @@
+graph "fact_conflicts" {
+  node [style=filled];
+  "%t1" [label="%t1\nc0", fillcolor="#ff9999"];
+  "%t2" [label="%t2\nc0", fillcolor="#ff9999"];
+  "%t3" [label="%t3\nc0", fillcolor="#ff9999"];
+}

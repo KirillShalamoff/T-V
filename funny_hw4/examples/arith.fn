@@ -1,0 +1,15 @@
+function calc(x: int) returns (r: int)
+{
+  a = 2 + 3 * 4;
+  b = x * 1 + 0;
+  c = (x + a) * (x + a);
+  d = (x + a) * (x + a);
+  unused = x * 99;
+  if (a > 10) r = c + d - 0; else r = 0;
+  if (x > 0 and x < 100 or x == 5) r = r + b;
+}
+function fact(n: int) returns (r: int)
+{
+  r = 1;
+  while (n > 1) { r = r * n; n = n - 1; }
+}

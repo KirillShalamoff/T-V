@@ -1,0 +1,14 @@
+function grow() returns result: int[] {
+  var values: int[];
+  values[0] = 42;
+  values[3] = 17;
+  result = values;
+}
+
+function valid() returns result: bool {
+  var values: int[];
+  values[0] = 42;
+  values[3] = 17;
+  result = length(values) == 4 and values[0] == 42 and
+    values[1] == 0 and values[2] == 0 and values[3] == 17;
+}

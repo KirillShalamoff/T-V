@@ -1,0 +1,11 @@
+function divmod(a: int, b: int) returns quotient: int, remainder: int {
+  quotient = a / b;
+  remainder = a - quotient * b;
+}
+
+function use_divmod(a: int, b: int) returns packed: int {
+  var q: int;
+  var r: int;
+  q, r = divmod(a, b);
+  packed = q * 100 + r;
+}

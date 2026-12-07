@@ -1,0 +1,858 @@
+{
+  "enabled": [
+    "fold",
+    "cse",
+    "dce",
+    "cfg"
+  ],
+  "before": {
+    "functions": [
+      {
+        "name": "calc",
+        "params": [
+          {
+            "name": "x",
+            "type": "int"
+          }
+        ],
+        "returns": [
+          {
+            "name": "r",
+            "type": "int"
+          }
+        ],
+        "blocks": [
+          {
+            "label": "entry",
+            "instrs": [
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  0
+                ]
+              },
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t1"
+                ],
+                "args": [
+                  3,
+                  4
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t2"
+                ],
+                "args": [
+                  2,
+                  "%t1"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "a"
+                ],
+                "args": [
+                  "%t2"
+                ]
+              },
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t3"
+                ],
+                "args": [
+                  "x",
+                  1
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t4"
+                ],
+                "args": [
+                  "%t3",
+                  0
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "b"
+                ],
+                "args": [
+                  "%t4"
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t5"
+                ],
+                "args": [
+                  "x",
+                  "a"
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t6"
+                ],
+                "args": [
+                  "x",
+                  "a"
+                ]
+              },
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t7"
+                ],
+                "args": [
+                  "%t5",
+                  "%t6"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "c"
+                ],
+                "args": [
+                  "%t7"
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t8"
+                ],
+                "args": [
+                  "x",
+                  "a"
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t9"
+                ],
+                "args": [
+                  "x",
+                  "a"
+                ]
+              },
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t10"
+                ],
+                "args": [
+                  "%t8",
+                  "%t9"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "d"
+                ],
+                "args": [
+                  "%t10"
+                ]
+              },
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t11"
+                ],
+                "args": [
+                  "x",
+                  99
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "unused"
+                ],
+                "args": [
+                  "%t11"
+                ]
+              },
+              {
+                "op": "gt",
+                "dsts": [
+                  "%t12"
+                ],
+                "args": [
+                  "a",
+                  10
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t12"
+              ],
+              "targets": [
+                "then1",
+                "else3"
+              ]
+            }
+          },
+          {
+            "label": "then1",
+            "instrs": [
+              {
+                "op": "add",
+                "dsts": [
+                  "%t13"
+                ],
+                "args": [
+                  "c",
+                  "d"
+                ]
+              },
+              {
+                "op": "sub",
+                "dsts": [
+                  "%t14"
+                ],
+                "args": [
+                  "%t13",
+                  0
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  "%t14"
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "endif2"
+              ]
+            }
+          },
+          {
+            "label": "else3",
+            "instrs": [
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  0
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "endif2"
+              ]
+            }
+          },
+          {
+            "label": "endif2",
+            "instrs": [
+              {
+                "op": "gt",
+                "dsts": [
+                  "%t15"
+                ],
+                "args": [
+                  "x",
+                  0
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t15"
+              ],
+              "targets": [
+                "sc7",
+                "sc6"
+              ]
+            }
+          },
+          {
+            "label": "sc7",
+            "instrs": [
+              {
+                "op": "lt",
+                "dsts": [
+                  "%t16"
+                ],
+                "args": [
+                  "x",
+                  100
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t16"
+              ],
+              "targets": [
+                "then4",
+                "sc6"
+              ]
+            }
+          },
+          {
+            "label": "sc6",
+            "instrs": [
+              {
+                "op": "eq",
+                "dsts": [
+                  "%t17"
+                ],
+                "args": [
+                  "x",
+                  5
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t17"
+              ],
+              "targets": [
+                "then4",
+                "endif5"
+              ]
+            }
+          },
+          {
+            "label": "then4",
+            "instrs": [
+              {
+                "op": "add",
+                "dsts": [
+                  "%t18"
+                ],
+                "args": [
+                  "r",
+                  "b"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  "%t18"
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "endif5"
+              ]
+            }
+          },
+          {
+            "label": "endif5",
+            "instrs": [],
+            "term": {
+              "op": "ret",
+              "args": [
+                "r"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "fact",
+        "params": [
+          {
+            "name": "n",
+            "type": "int"
+          }
+        ],
+        "returns": [
+          {
+            "name": "r",
+            "type": "int"
+          }
+        ],
+        "blocks": [
+          {
+            "label": "entry",
+            "instrs": [
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  0
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  1
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "while1"
+              ]
+            }
+          },
+          {
+            "label": "while1",
+            "instrs": [
+              {
+                "op": "gt",
+                "dsts": [
+                  "%t1"
+                ],
+                "args": [
+                  "n",
+                  1
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t1"
+              ],
+              "targets": [
+                "body2",
+                "endwhile3"
+              ]
+            }
+          },
+          {
+            "label": "body2",
+            "instrs": [
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t2"
+                ],
+                "args": [
+                  "r",
+                  "n"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  "%t2"
+                ]
+              },
+              {
+                "op": "sub",
+                "dsts": [
+                  "%t3"
+                ],
+                "args": [
+                  "n",
+                  1
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "n"
+                ],
+                "args": [
+                  "%t3"
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "while1"
+              ]
+            }
+          },
+          {
+            "label": "endwhile3",
+            "instrs": [],
+            "term": {
+              "op": "ret",
+              "args": [
+                "r"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "functions": [
+      {
+        "name": "calc",
+        "params": [
+          {
+            "name": "x",
+            "type": "int"
+          }
+        ],
+        "returns": [
+          {
+            "name": "r",
+            "type": "int"
+          }
+        ],
+        "blocks": [
+          {
+            "label": "entry",
+            "instrs": [
+              {
+                "op": "copy",
+                "dsts": [
+                  "b"
+                ],
+                "args": [
+                  "x"
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t5"
+                ],
+                "args": [
+                  "x",
+                  14
+                ]
+              },
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t7"
+                ],
+                "args": [
+                  "%t5",
+                  "%t5"
+                ]
+              },
+              {
+                "op": "add",
+                "dsts": [
+                  "%t13"
+                ],
+                "args": [
+                  "%t7",
+                  "%t7"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  "%t13"
+                ]
+              },
+              {
+                "op": "gt",
+                "dsts": [
+                  "%t15"
+                ],
+                "args": [
+                  "x",
+                  0
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t15"
+              ],
+              "targets": [
+                "sc7",
+                "sc6"
+              ]
+            }
+          },
+          {
+            "label": "sc7",
+            "instrs": [
+              {
+                "op": "lt",
+                "dsts": [
+                  "%t16"
+                ],
+                "args": [
+                  "x",
+                  100
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t16"
+              ],
+              "targets": [
+                "then4",
+                "sc6"
+              ]
+            }
+          },
+          {
+            "label": "sc6",
+            "instrs": [
+              {
+                "op": "eq",
+                "dsts": [
+                  "%t17"
+                ],
+                "args": [
+                  "x",
+                  5
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t17"
+              ],
+              "targets": [
+                "then4",
+                "endif5"
+              ]
+            }
+          },
+          {
+            "label": "then4",
+            "instrs": [
+              {
+                "op": "add",
+                "dsts": [
+                  "%t18"
+                ],
+                "args": [
+                  "r",
+                  "b"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  "%t18"
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "endif5"
+              ]
+            }
+          },
+          {
+            "label": "endif5",
+            "instrs": [],
+            "term": {
+              "op": "ret",
+              "args": [
+                "r"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "fact",
+        "params": [
+          {
+            "name": "n",
+            "type": "int"
+          }
+        ],
+        "returns": [
+          {
+            "name": "r",
+            "type": "int"
+          }
+        ],
+        "blocks": [
+          {
+            "label": "entry",
+            "instrs": [
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  1
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "while1"
+              ]
+            }
+          },
+          {
+            "label": "while1",
+            "instrs": [
+              {
+                "op": "gt",
+                "dsts": [
+                  "%t1"
+                ],
+                "args": [
+                  "n",
+                  1
+                ]
+              }
+            ],
+            "term": {
+              "op": "br",
+              "args": [
+                "%t1"
+              ],
+              "targets": [
+                "body2",
+                "endwhile3"
+              ]
+            }
+          },
+          {
+            "label": "body2",
+            "instrs": [
+              {
+                "op": "mul",
+                "dsts": [
+                  "%t2"
+                ],
+                "args": [
+                  "r",
+                  "n"
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "r"
+                ],
+                "args": [
+                  "%t2"
+                ]
+              },
+              {
+                "op": "sub",
+                "dsts": [
+                  "%t3"
+                ],
+                "args": [
+                  "n",
+                  1
+                ]
+              },
+              {
+                "op": "copy",
+                "dsts": [
+                  "n"
+                ],
+                "args": [
+                  "%t3"
+                ]
+              }
+            ],
+            "term": {
+              "op": "jmp",
+              "targets": [
+                "while1"
+              ]
+            }
+          },
+          {
+            "label": "endwhile3",
+            "instrs": [],
+            "term": {
+              "op": "ret",
+              "args": [
+                "r"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "metrics": {
+    "before": {
+      "calc": {
+        "blocks": 8,
+        "instrs": 35,
+        "temps": 18,
+        "colors": 2
+      },
+      "fact": {
+        "blocks": 4,
+        "instrs": 11,
+        "temps": 3,
+        "colors": 1
+      }
+    },
+    "after": {
+      "calc": {
+        "blocks": 5,
+        "instrs": 15,
+        "temps": 7,
+        "colors": 1
+      },
+      "fact": {
+        "blocks": 4,
+        "instrs": 10,
+        "temps": 3,
+        "colors": 1
+      }
+    }
+  }
+}

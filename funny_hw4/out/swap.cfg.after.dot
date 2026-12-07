@@ -1,0 +1,4 @@
+digraph "swap" {
+  node [shape=box, fontname="monospace"];
+  "entry" [label="entry:\l%t1 = load a, i\l%t2 = load a, j\l%t3 = store a, i, %t2\l%t4 = store %t3, j, %t1\lret %t4\l"];
+}

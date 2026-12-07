@@ -1,0 +1,8 @@
+function negate(flag: bool) returns result: bool {
+  var local: bool = not flag;
+  result = local;
+}
+
+function is_even(value: int) returns result: bool {
+  result = value == value / 2 * 2;
+}
