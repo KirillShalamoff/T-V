@@ -1,0 +1,14 @@
+// 4. массивы: индексация a[i], присваивание a[i] = v, length, array<array<int>>
+function first(a: array<int>) returns r: int
+  requires length(a) > 0
+{
+  var copy: int[] = a;
+  r = a[0];
+  copy[0] = r + 1;
+}
+
+function cell(m: array<array<int>>, i: int, j: int) returns v: int {
+  var copy: array<array<int>> = m;
+  v = copy[i][j];
+  copy[i][j] = v * 2;
+}

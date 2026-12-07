@@ -1,0 +1,139 @@
+### 1/6 Генерация моделей
+ функция sum_to; биты: 0=i@2, 1=n@0, 2=s@1
+  B0 sum_to_entry: succ=[1] USE={n@0} DEF={i@2,s@1} LFP_IN={n@0}
+  B1 sum_to_while_cond_1: succ=[2, 3] USE={i@2,n@0} DEF={} LFP_IN={i@2,n@0,s@1}
+  B2 sum_to_while_body_2: succ=[1] USE={i@2,s@1} DEF={i@2,s@1} LFP_IN={i@2,n@0,s@1}
+  B3 sum_to_while_end_3: succ=[] USE={s@1} DEF={} LFP_IN={s@1}
+ функция grid; биты: 0=i@3, 1=j@4, 2=m@1, 3=n@0, 4=s@2
+  B0 grid_entry: succ=[1] USE={n@0} DEF={i@3,s@2} LFP_IN={m@1,n@0}
+  B1 grid_while_cond_1: succ=[2, 6] USE={i@3,n@0} DEF={} LFP_IN={i@3,m@1,n@0,s@2}
+  B2 grid_while_body_2: succ=[3] USE={} DEF={j@4} LFP_IN={i@3,m@1,n@0,s@2}
+  B3 grid_while_cond_4: succ=[4, 5] USE={j@4,m@1} DEF={} LFP_IN={i@3,j@4,m@1,n@0,s@2}
+  B4 grid_while_body_5: succ=[3] USE={i@3,j@4,s@2} DEF={j@4,s@2} LFP_IN={i@3,j@4,m@1,n@0,s@2}
+  B5 grid_while_end_6: succ=[1] USE={i@3} DEF={i@3} LFP_IN={i@3,m@1,n@0,s@2}
+  B6 grid_while_end_3: succ=[] USE={s@2} DEF={} LFP_IN={s@2}
+### 2/6 Spin: все свойства, трассы, опции
+instance	variant	fairness	property	verdict	stored	matched	transitions	depth	memory_MB	time_s
+sum_to	wl	none	sound	true	625	1130	1755	56	181.601	0
+sum_to	wl	none	monotone	true	625	1130	1755	56	181.601	0
+sum_to	wl	none	correct	true	625	1130	1755	56	181.601	0
+sum_to	wl	none	stable	true	626	1132	1758	56	181.601	0
+sum_to	wl	none	term	true	625	2881	4131	56	181.601	0
+sum_to	wl	none	response	true	1238	5419	7270	56	181.601	0
+sum_to	bug	none	sound	true	429	651	1080	52	181.601	0
+sum_to	bug	none	monotone	true	429	651	1080	52	181.601	0
+sum_to	bug	none	correct	false	42	22	64	47	181.601	0
+sum_to	bug	none	stable	true	431	655	1086	52	181.601	0
+sum_to	bug	none	term	true	429	1724	2582	52	181.601	0
+sum_to	bug	none	response	false	38	46	111	42	181.601	0
+sum_to	chaos	none	sound	true	26	79	105	23	181.601	0
+sum_to	chaos	weak	sound	true	26	79	105	23	181.601	0
+sum_to	chaos	none	monotone	true	26	79	105	23	181.601	0
+sum_to	chaos	weak	monotone	true	26	79	105	23	181.601	0
+sum_to	chaos	none	correct	true	26	79	105	23	181.601	0
+sum_to	chaos	weak	correct	true	26	79	105	23	181.601	0
+sum_to	chaos	none	stable	true	27	86	113	27	181.601	0
+sum_to	chaos	weak	stable	true	27	86	113	27	181.601	0
+sum_to	chaos	none	term	false	2	0	2	7	181.601	0
+sum_to	chaos	weak	term	true	26	109	154	24	181.601	0
+sum_to	chaos	none	response	false	2	0	2	7	181.601	0
+sum_to	chaos	weak	response	true	51	314	394	24	181.601	0
+grid	wl	none	sound	true	591343	2291829	2883172	157	231.211	1.18
+grid	wl	none	monotone	true	591343	2291829	2883172	157	231.211	1.15
+grid	wl	none	correct	true	591343	2291829	2883172	157	231.211	1.41
+grid	wl	none	stable	true	591344	2291831	2883175	157	231.211	1.27
+grid	wl	none	term	true	591343	5174997	6357683	157	231.211	2.98
+grid	wl	none	response	true	1182673	10348639	12122642	157	280.820	4.25
+grid	bug	none	sound	true	617561	1814154	2431715	142	233.457	1.01
+grid	bug	none	monotone	true	617561	1814154	2431715	142	233.457	1.45
+grid	bug	none	correct	false	118	105	223	104	181.601	0
+grid	bug	none	stable	true	617836	1814704	2432540	142	233.457	1.63
+grid	bug	none	term	true	617561	4245043	5480165	142	233.457	1.76
+grid	bug	none	response	false	118	261	466	104	181.601	0
+grid	chaos	none	sound	true	1437	8623	10060	55	181.699	0
+grid	chaos	weak	sound	true	1437	8623	10060	55	181.699	0.01
+grid	chaos	none	monotone	true	1437	8623	10060	55	181.699	0
+grid	chaos	weak	monotone	true	1437	8623	10060	55	181.699	0.01
+grid	chaos	none	correct	true	1437	8623	10060	55	181.699	0.01
+grid	chaos	weak	correct	true	1437	8623	10060	55	181.699	0.01
+grid	chaos	none	stable	true	1438	8636	10074	55	181.699	0.01
+grid	chaos	weak	stable	true	1438	8636	10074	55	181.699	0
+grid	chaos	none	term	false	2	0	2	7	181.601	0
+grid	chaos	weak	term	true	1437	16965	19805	64	181.699	0
+grid	chaos	none	response	false	2	0	2	7	181.601	0
+grid	chaos	weak	response	true	2874	42845	48323	64	181.797	0.02
+
+instance	mode	errors	stored	transitions	memory_MB	time_s	hash_factor
+sum_to	por	0	625	1755	181.601	0	
+sum_to	noreduce	0	625	1755	181.601	0	
+sum_to	bitstate	0	625	1755	77.231	0	214748
+sum_to	collapse	0	625	1755	181.601	0	
+grid	por	0	591343	2883172	231.211	1.27	
+grid	noreduce	0	591343	2883172	231.211	1.17	
+grid	bitstate	0	591343	2883172	77.231	1.4	226.971
+grid	collapse	0	591343	2883172	238.340	1.99	
+### 3/6 Сверка перебором состояний (LTL, CTL)
+== sum_to / wl: состояний=625 done=1 done&!exact=0
+  LTL (без справедливости): sound=true monotone=true correct=true stable=true term=true response=true
+  CTL (без справедливости): can_finish=true done_closed=true wrong_stop=false may_run_forever=false must_finish=true
+  инвариант 'чистый блок согласован' на всех состояниях: True
+== sum_to / bug: состояний=429 done=2 done&!exact=1
+  LTL (без справедливости): sound=true monotone=true correct=false stable=true term=true response=false
+  CTL (без справедливости): can_finish=true done_closed=true wrong_stop=true may_run_forever=false must_finish=true
+  кратчайший путь до неверной остановки: 10 атомарных шагов, блоки B0 B2 B3 B3 B1 B1 B0 B2 B1 B1
+    B1: IN={i@2,n@0,s@1} (надо {i@2,n@0,s@1}), OUT={i@2,s@1} (надо {i@2,n@0,s@1})
+    B2: IN={i@2,s@1} (надо {i@2,n@0,s@1}), OUT={i@2,n@0,s@1} (надо {i@2,n@0,s@1})
+== sum_to / chaos: состояний=26 done=1 done&!exact=0
+  LTL (без справедливости): sound=true monotone=true correct=true stable=true term=false response=false
+  CTL (без справедливости): can_finish=true done_closed=true wrong_stop=false may_run_forever=true must_finish=false
+  LTL (справедливо): sound=true monotone=true correct=true stable=true term=true response=true
+  CTL (справедливо): can_finish=true done_closed=true wrong_stop=false may_run_forever=false must_finish=true
+== grid / wl: состояний=591343 done=1 done&!exact=0
+  LTL (без справедливости): sound=true monotone=true correct=true stable=true term=true response=true
+  CTL (без справедливости): can_finish=true done_closed=true wrong_stop=false may_run_forever=false must_finish=true
+  инвариант 'чистый блок согласован' на всех состояниях: True
+== grid / bug: состояний=617561 done=275 done&!exact=274
+  LTL (без справедливости): sound=true monotone=true correct=false stable=true term=true response=false
+  CTL (без справедливости): can_finish=true done_closed=true wrong_stop=true may_run_forever=false must_finish=true
+  кратчайший путь до неверной остановки: 16 атомарных шагов, блоки B0 B2 B4 B6 B6 B1 B1 B0 B5 B5 B3 B3 B2 B4 B3 B3
+    B0: IN={n@0} (надо {m@1,n@0}), OUT={i@3,n@0,s@2} (надо {i@3,m@1,n@0,s@2})
+    B1: IN={i@3,n@0,s@2} (надо {i@3,m@1,n@0,s@2}), OUT={s@2} (надо {i@3,m@1,n@0,s@2})
+    B2: IN={} (надо {i@3,m@1,n@0,s@2}), OUT={i@3,j@4,m@1,n@0,s@2} (надо {i@3,j@4,m@1,n@0,s@2})
+    B3: IN={i@3,j@4,m@1,n@0,s@2} (надо {i@3,j@4,m@1,n@0,s@2}), OUT={i@3,j@4,n@0,s@2} (надо {i@3,j@4,m@1,n@0,s@2})
+    B4: IN={i@3,j@4,s@2} (надо {i@3,j@4,m@1,n@0,s@2}), OUT={i@3,j@4,m@1,n@0,s@2} (надо {i@3,j@4,m@1,n@0,s@2})
+    B5: IN={i@3,n@0,s@2} (надо {i@3,m@1,n@0,s@2}), OUT={i@3,n@0,s@2} (надо {i@3,m@1,n@0,s@2})
+== grid / chaos: состояний=1437 done=1 done&!exact=0
+  LTL (без справедливости): sound=true monotone=true correct=true stable=true term=false response=false
+  CTL (без справедливости): can_finish=true done_closed=true wrong_stop=false may_run_forever=true must_finish=false
+  LTL (справедливо): sound=true monotone=true correct=true stable=true term=true response=true
+  CTL (справедливо): can_finish=true done_closed=true wrong_stop=false may_run_forever=false must_finish=true
+### 4/6 Влияние ошибки на DCE
+Расписание (18 атомарных шагов): B0 B1 B2 B3 B3 B4 B4 B3 B5 B6 B6 B1 B0 B5 B3 B2 B4 B4
+  B0: IN={n@0}  эталон {m@1,n@0}
+  B1: IN={i@3,n@0}  эталон {i@3,m@1,n@0,s@2}
+  B2: IN={}  эталон {i@3,m@1,n@0,s@2}
+  B3: IN={i@3,j@4,m@1,s@2}  эталон {i@3,j@4,m@1,n@0,s@2}
+  B4: IN={i@3,j@4,m@1,s@2}  эталон {i@3,j@4,m@1,n@0,s@2}
+  B5: IN={i@3}  эталон {i@3,m@1,n@0,s@2}
+  B6: IN={s@2}  эталон {s@2}
+DCE с неполной живостью удалил:
+    %t3 = const 0 : int
+    s@2 = move %t3
+grid(2, 2): правильный результат 4, после DCE ошибка исполнения: uninitialized IR operand s@2
+
+Расписание (18 атомарных шагов): B0 B2 B3 B3 B4 B5 B6 B6 B1 B1 B0 B5 B3 B4 B3 B2 B4 B4
+  B0: IN={n@0}  эталон {m@1,n@0}
+  B1: IN={i@3,n@0,s@2}  эталон {i@3,m@1,n@0,s@2}
+  B2: IN={}  эталон {i@3,m@1,n@0,s@2}
+  B3: IN={i@3,j@4,m@1}  эталон {i@3,j@4,m@1,n@0,s@2}
+  B4: IN={i@3,j@4,m@1,s@2}  эталон {i@3,j@4,m@1,n@0,s@2}
+  B5: IN={i@3}  эталон {i@3,m@1,n@0,s@2}
+  B6: IN={s@2}  эталон {s@2}
+DCE с неполной живостью удалил:
+    %t8 = s@2 + i@3
+    %t9 = %t8 + j@4
+    s@2 = move %t9
+grid(2, 2): правильный результат 4, после DCE 0
+
+### 5-6/6 пропущены: NuSMV не найден (/home/kirillchik/NuSMV-2.7.1-linux64/bin/NuSMV). Запуск: ./run_all.sh /путь/к/NuSMV
+Готово. Результаты в results/

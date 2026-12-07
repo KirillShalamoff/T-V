@@ -1,0 +1,9 @@
+temporary interference graph: 8 nodes, 12 edges, 4 colors
+  %t1:int -> color 1, neighbors: %t2, %t3, %t4, %t5, %t6
+  %t2:int -> color 2, neighbors: %t1, %t6
+  %t3:int -> color 2, neighbors: %t1, %t4, %t6
+  %t4:int -> color 3, neighbors: %t1, %t3, %t6
+  %t5:int -> color 2, neighbors: %t1, %t6
+  %t6:array<int> -> color 0, neighbors: %t1, %t2, %t3, %t4, %t5, %t7, %t8
+  %t7:int -> color 1, neighbors: %t6
+  %t8:int -> color 1, neighbors: %t6

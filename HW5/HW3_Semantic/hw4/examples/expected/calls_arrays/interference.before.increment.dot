@@ -1,0 +1,23 @@
+graph interference {
+  node [shape=circle, fontname="monospace"];
+  "%t1" [label="%t1\nint\nc1"];
+  "%t2" [label="%t2\nint\nc2"];
+  "%t3" [label="%t3\nint\nc2"];
+  "%t4" [label="%t4\nint\nc3"];
+  "%t5" [label="%t5\nint\nc2"];
+  "%t6" [label="%t6\narray<int>\nc0"];
+  "%t7" [label="%t7\nint\nc1"];
+  "%t8" [label="%t8\nint\nc1"];
+  "%t1" -- "%t2";
+  "%t1" -- "%t3";
+  "%t1" -- "%t4";
+  "%t1" -- "%t5";
+  "%t1" -- "%t6";
+  "%t2" -- "%t6";
+  "%t3" -- "%t4";
+  "%t3" -- "%t6";
+  "%t4" -- "%t6";
+  "%t5" -- "%t6";
+  "%t6" -- "%t7";
+  "%t6" -- "%t8";
+}

@@ -1,0 +1,46 @@
+{
+  "options": {
+    "const_prop": true,
+    "algebra": true,
+    "dce": true,
+    "cse": false
+  },
+  "functions": {
+    "before": {
+      "increment": {
+        "instructions": 13,
+        "temporaries": 8,
+        "basic_blocks": 1,
+        "cfg_edges": 0,
+        "interference_edges": 12,
+        "colors": 4
+      },
+      "use": {
+        "instructions": 20,
+        "temporaries": 13,
+        "basic_blocks": 1,
+        "cfg_edges": 0,
+        "interference_edges": 28,
+        "colors": 5
+      }
+    },
+    "after": {
+      "increment": {
+        "instructions": 9,
+        "temporaries": 4,
+        "basic_blocks": 1,
+        "cfg_edges": 0,
+        "interference_edges": 3,
+        "colors": 2
+      },
+      "use": {
+        "instructions": 16,
+        "temporaries": 9,
+        "basic_blocks": 1,
+        "cfg_edges": 0,
+        "interference_edges": 17,
+        "colors": 4
+      }
+    }
+  }
+}

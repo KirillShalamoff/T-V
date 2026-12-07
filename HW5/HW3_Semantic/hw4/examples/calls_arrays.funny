@@ -1,0 +1,13 @@
+// User calls, builtins, array_get/array_with, immutable arrays, nested arrays.
+function increment(a: int[]) returns r: int {
+  var copy: int[] = a;
+  copy[0] = copy[0] + 1;
+  r = copy[0];
+}
+
+function use() returns r: int {
+  var a: int[] = [1, 2, 3];
+  var b: int[] = a;
+  var x: int = increment(a);
+  r = x + b[0] + length(a) + length(str(x));
+}
