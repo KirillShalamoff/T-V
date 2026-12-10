@@ -39,8 +39,8 @@ import ftypes as T
 from errors import SemanticError
 from ftypes import BOOL, ERROR, INT, STRING, ArrayT, ErrorT, FuncT
 from funny_ast import (ArrayIndex, ArrayLit, Assert, Assign, Assume, BinaryOp, Block, Bool, Call,
-                       Function, Ident, If, Int, Program, Str, TupleAssign, TypeName, UnaryOp,
-                       VarDecl, While)
+                       FormulaDef, Function, Ident, If, Int, Program, Quantifier, Str, TupleAssign,
+                       TypeName, UnaryOp, VarDecl, While)
 from lexer import Diagnostic
 from symbols import Scope, Symbol, SymbolTable
 
@@ -149,6 +149,24 @@ class SemanticAnalyzer:
     # при проверке a функция b ещё неизвестна -> ложная ошибка unknown function 'b'.
     #   function add(a: int, b: int) returns r: int   ->   global: add : func(int, int) -> int
     def check(self, prog: Program) -> None:
+        for formula in prog.formulas:
+            for name, ty, pos in zip(formula.params, formula.param_types, self._param_pos(formula)):
+                if ty is None:
+                    self.error("E109", pos, f"missing type annotation for formula parameter '{name}'",
+                               f"write {name}: int")
+            formula.ty = FuncT([ann_type(ty) for ty in formula.param_types], BOOL)
+            name_pos = getattr(formula, "name_pos", formula.pos)
+            sym = Symbol(formula.name, "formula", formula.ty, *name_pos, node=formula)
+            prev = self.table.declare(sym)
+            if prev is not None:
+                self.error("E108", name_pos, f"redeclaration of {prev.kind_text} '{formula.name}'",
+                           f"first defined at {prev.where}")
+            elif self.table.lookup_outer(formula.name) is not None:
+                outer = self.table.lookup_outer(formula.name)
+                del self.globals.symbols[formula.name]
+                self.error("E108", name_pos, f"redeclaration of built-in function '{formula.name}'", outer.doc)
+            else:
+                formula.symbol = sym
         for f in prog.functions:
             ptypes = f.param_types or [None] * len(f.params)
             for name, t, pos in zip(f.params, ptypes, self._param_pos(f)):
@@ -178,12 +196,28 @@ class SemanticAnalyzer:
                 self.error("E108", name_pos, f"redeclaration of built-in function '{f.name}'", builtin.doc)
             else:
                 f.symbol = sym
+        for formula in prog.formulas:
+            self.check_formula(formula)
         for f in prog.functions:                     # проход 2: тела (все сигнатуры уже известны)
             self.check_function(f)
 
     @staticmethod
     def _param_pos(f: Function):
         return getattr(f, "param_pos", None) or [f.pos] * len(f.params)
+
+    def check_formula(self, formula: FormulaDef) -> None:
+        self.fsyms, self.closed, self.fexprs, self.deferred = [], [], [], []
+        self.premature, self.later = set(), {}
+        self.table.enter_scope("formula", formula.name, formula.pos)
+        formula.param_symbols = [
+            self.declare(name, "param", ty, pos, assigned=True)
+            for name, ty, pos in zip(formula.params, formula.ty.params, self._param_pos(formula))
+        ]
+        self.in_contract = True
+        self.expect_bool(formula.body, f"formula '{formula.name}' body")
+        self.in_contract = False
+        self.flush_deferred()
+        self.table.exit_scope()
 
     # ЭТАП 16.2. Проход 2: одна функция.
     #   1) enter_scope: параметры; requires видит только их;
@@ -206,6 +240,11 @@ class SemanticAnalyzer:
         returns = [self.declare(name, "return", ty, pos)
                    for name, ty, pos in zip(f.return_names, return_types, return_positions)]
         f.return_symbols = returns
+        for local in f.locals:
+            ty = ann_type(local.type_) if local.type_ is not None else self.u.fresh()
+            symbol = self.declare(local.name, "local", ty, local.pos,
+                                  inferred=local.type_ is None)
+            local.symbol, local.ty = symbol, symbol.type
         if f.ensures is not None:
             self.in_contract = True
             self.expect_bool(f.ensures, "ensures condition")
@@ -460,7 +499,17 @@ class SemanticAnalyzer:
             self._index_type(e.index)
             elem = self._as_array(bt, e.base)
             return elem if elem is not None else ERROR
+        if isinstance(e, Quantifier):
+            return self.check_quantifier(e)
         raise TypeError(f"неизвестное выражение {e!r}")
+
+    def check_quantifier(self, e: Quantifier) -> T.Type:
+        self.table.enter_scope("quantifier", e.name, e.pos)
+        symbol = self.declare(e.name, "param", ann_type(e.type_), e.pos, assigned=True)
+        e.symbol = symbol
+        self.expect_bool(e.body, f"{e.kind} body")
+        self.table.exit_scope()
+        return BOOL
 
     # Имя: найти в таблице (lookup снизу вверх) и взять его тип.
     # Не нашли — ошибка и «фиктивный» тип <error> (слайд «Не останавливаться на первой ошибке»).
@@ -472,7 +521,7 @@ class SemanticAnalyzer:
             self.undeclared(e.name, e.pos)
             return ERROR                                    # фиктивный тип — анализ идёт дальше
         e.symbol = sym
-        if sym.kind in ("func", "builtin"):
+        if sym.kind in ("func", "builtin", "formula"):
             self.error("E106", e.pos, f"function '{e.name}' used as a value", f"call it: {e.name}(...)")
             return ERROR
         sym.used = True
@@ -563,7 +612,7 @@ class SemanticAnalyzer:
             self.error("E104", e.pos, f"unknown function '{e.name}'", f"did you mean '{sug[0]}'?" if sug else "")
             return ERROR
         e.symbol = sym
-        if sym.kind not in ("func", "builtin"):
+        if sym.kind not in ("func", "builtin", "formula"):
             self.error("E105", e.pos, f"'{e.name}' is not a function",
                        f"'{e.name}' is a {sym.kind_text} of type {tstr(sym.type)} declared at {sym.where}")
             return ERROR

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+
+build/
+*.class
+*.j
+
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store

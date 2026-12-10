@@ -1,0 +1,9 @@
+abs_bad(n: int) requires true
+    returns r: int
+    ensures r > 0 {
+    if (n >= 0) {
+        r = n;
+    } else {
+        r = 0 - n;
+    }
+}

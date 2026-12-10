@@ -12,6 +12,8 @@ FALSE     = false
 NOT       = not
 AND       = and
 OR        = or
+FORALL    = forall
+EXISTS    = exists
 ASSERT    = assert
 ASSUME    = assume
 INVARIANT = invariant
@@ -32,4 +34,4 @@ STRING = "[^"\r\n]*"
 WS      @skip = [ \t\r\n]+
 COMMENT @skip = //[^\r\n]*
 
-OP = ==|!=|<=|>=|<|>|=|\+|-|\*|/|\(|\)|\[|\]|\{|\}|,|;|:
+OP = ==|!=|<=|>=|=>|&&|\|\||<|>|=|!|\+|-|\*|/|\(|\)|\[|\]|\{|\}|,|;|:|\|

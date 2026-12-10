@@ -34,6 +34,7 @@ KIND_TEXT = {
     "return": "return variable",
     "local": "local variable",
     "func": "function",
+    "formula": "formula",
     "builtin": "built-in function",
 }
 

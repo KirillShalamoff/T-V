@@ -102,6 +102,15 @@ class BinaryOp(Node):
     pos: Pos = field(default=(0, 0), compare=False)
 
 
+@dataclass
+class Quantifier(Node):
+    kind: str          # forall | exists
+    name: str
+    type_: "TypeName"
+    body: "Expr"
+    pos: Pos = field(default=(0, 0), compare=False)
+
+
 # ЭТАП 13.3 [HW3]. Новые узлы выражений.
 #   Str("abc")             — строковый литерал "abc" (value — без кавычек)
 #   ArrayLit([e1, e2])     — литерал массива [e1, e2]; [] — пустой массив
@@ -117,8 +126,8 @@ class ArrayLit(Node):
     pos: Pos = field(default=(0, 0), compare=False)
 
 
-Expr = Union[Int, Bool, Str, Ident, ArrayIndex, Call, UnaryOp, BinaryOp, ArrayLit]
-EXPR_NODES = (Int, Bool, Str, Ident, ArrayIndex, Call, UnaryOp, BinaryOp, ArrayLit)
+Expr = Union[Int, Bool, Str, Ident, ArrayIndex, Call, UnaryOp, BinaryOp, ArrayLit, Quantifier]
+EXPR_NODES = (Int, Bool, Str, Ident, ArrayIndex, Call, UnaryOp, BinaryOp, ArrayLit, Quantifier)
 
 
 # ЭТАП 13.3 [HW3]. Тип, как он написан в программе: int, bool, string и массивы.
@@ -226,6 +235,7 @@ class Function(Node):
     pos: Pos = field(default=(0, 0), compare=False)
     return_vars: List[str] = field(default_factory=list)
     return_types: List[Optional[TypeName]] = field(default_factory=list)
+    locals: List[VarDecl] = field(default_factory=list)
 
     @property
     def return_names(self) -> List[str]:
@@ -240,6 +250,16 @@ class Function(Node):
 class Program(Node):
     functions: List[Function]
     pos: Pos = field(default=(1, 1), compare=False)
+    formulas: List["FormulaDef"] = field(default_factory=list)
+
+
+@dataclass
+class FormulaDef(Node):
+    name: str
+    params: List[str]
+    param_types: List[Optional[TypeName]]
+    body: Expr
+    pos: Pos = field(default=(0, 0), compare=False)
 
 
 # ЭТАП 10.3. AST -> JSON (формат для snapshot-тестов, слайд «AST: что строим»).
@@ -267,6 +287,10 @@ def to_dict(node, with_pos: bool = True, with_types: bool = False):
         if f.name == "pos":
             continue
         if isinstance(node, Function) and f.name in ("return_vars", "return_types") and not getattr(node, f.name):
+            continue
+        if isinstance(node, Function) and f.name == "locals" and not node.locals:
+            continue
+        if isinstance(node, Program) and f.name == "formulas" and not node.formulas:
             continue
         out[_key(f.name)] = to_dict(getattr(node, f.name), with_pos, with_types)
     if with_types:
@@ -303,7 +327,8 @@ def _annotations(node, with_pos: bool) -> dict:
     if sig is not None:
         out["signature"] = ftypes.show(ftypes.zonk(sig))
     if isinstance(node, Call) and sym is not None:
-        out["callee"] = "builtin" if sym.kind == "builtin" else "function"
+        out["callee"] = "builtin" if sym.kind == "builtin" else (
+            "formula" if sym.kind == "formula" else "function")
     if getattr(node, "declares", False):
         out["declares"] = True
     if isinstance(node, VarDecl) and ty is not None:
@@ -311,9 +336,9 @@ def _annotations(node, with_pos: bool) -> dict:
     return out
 
 
-_CLASSES = {c.__name__: c for c in (Int, Bool, Ident, ArrayIndex, Call, UnaryOp, BinaryOp,
+_CLASSES = {c.__name__: c for c in (Int, Bool, Ident, ArrayIndex, Call, UnaryOp, BinaryOp, Quantifier,
                                     Block, Assign, TupleAssign, If, While, Assert, Assume, Function, Program,
-                                    Str, ArrayLit, TypeName, VarDecl)}
+                                    FormulaDef, Str, ArrayLit, TypeName, VarDecl)}
 
 
 def from_dict(data):
@@ -352,7 +377,12 @@ def to_sexp(node, indent: int = 0, types: bool = False) -> str:
     if isinstance(node, EXPR_NODES):
         return pad + _inline(node, types)
     if isinstance(node, Program):
-        return pad + "(program" + "".join("\n" + to_sexp(f, indent + 1, types) for f in node.functions) + ")"
+        items = [*node.formulas, *node.functions]
+        return pad + "(program" + "".join("\n" + to_sexp(f, indent + 1, types) for f in items) + ")"
+    if isinstance(node, FormulaDef):
+        params = "".join(f" {name}:{type_}" if type_ else f" {name}"
+                          for name, type_ in zip(node.params, node.param_types))
+        return pad + f"(formula {node.name} (params{params}) {_inline(node.body, types)})"
     if isinstance(node, Function):
         def param(name, t):
             return f"{name}:{t}" if t is not None else name
@@ -369,6 +399,9 @@ def to_sexp(node, indent: int = 0, types: bool = False) -> str:
             parts.append(pad + f"  (requires {_inline(node.requires, types)})")
         if node.ensures is not None:
             parts.append(pad + f"  (ensures {_inline(node.ensures, types)})")
+        if node.locals:
+            parts.append(pad + "  (uses" + "".join(f" {local.name}:{local.type_}" if local.type_ else
+                                                    f" {local.name}" for local in node.locals) + ")")
         parts.append(to_sexp(node.body, indent + 1, types) + ")")
         return "\n".join(parts)
     if isinstance(node, Block):
@@ -429,6 +462,8 @@ def _inline(e, types: bool = False) -> str:
         return f"({e.op} {_inline(e.left, types)} {_inline(e.right, types)}){t}"
     if isinstance(e, ArrayLit):
         return f"(array{''.join(' ' + _inline(x, types) for x in e.elems)}){t}"
+    if isinstance(e, Quantifier):
+        return f"({e.kind} {e.name}:{e.type_} {_inline(e.body, types)}){t}"
     raise TypeError(e)
 
 

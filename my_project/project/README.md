@@ -1,62 +1,81 @@
 # Funny → JVM
 
-Учебный компилятор языка Funny: лексер, парсер, семантический анализ, TAC IR,
-оптимизации и генерация JVM bytecode через Jasmin.
-
-Подробное описание архитектуры, ABI, семантики массивов, контрактов и тестов:
-[PROJECT_REPORT.md](PROJECT_REPORT.md).
+Учебный компилятор Funny: лексер, LL(1)-парсер, AST и семантический анализ,
+типизированный TAC IR, CFG и оптимизации, Jasmin-кодогенерация и выполнение на JVM.
+Дополнительный verifier генерирует weakest-precondition условия и проверяет их Z3.
 
 ## Требования
 
-- Python 3.8+
-- `java` и `javac`
-- [Jasmin 2.4](tools/jasmin.jar)
-- Runtime-класс `ImmutableIntArray` из [funny-runtime.jar](runtime/funny-runtime.jar)
+- Python 3.8 или новее.
+- Java 8+ (`java`, `javac`, `javap`).
+- Z3 в `PATH` для бонусной верификации (`z3 --version`).
+- Включённые в репозиторий `tools/jasmin.jar` и `runtime/funny-runtime.jar`.
 
 ## Быстрый старт
 
-```bash
-# Запустить демонстрацию множественного возврата:
-python3 funnyc.py run examples/jvm/divmod.funny --func divmod --args 17 5
-
-# Рост массива, проверка длины и значений:
-python3 funnyc.py run examples/jvm/growarray.funny --func valid
-
-# Скомпилировать .class и оставить Jasmin-файл для просмотра:
-python3 funnyc.py compile examples/jvm/divmod.funny -o build/divmod --keep-j
-
-# Запустить все frontend, IR и JVM тесты:
-python3 run_all_tests.py
-```
-
-Для другого примера передайте путь к `.funny`, имя функции через `--func` и аргументы
-через `--args`. Массив задаётся строкой, например `'[1,2,3]'`.
-
-## Оптимизации и runtime-контракты
-
-По умолчанию используются `const`, `algebraic`, `dce`, `cse`; настройте набор через
-`--opt=const,dce` или отключите оптимизации ключом `--no-opt`.
-
-Контракты `assert`, `assume`, `requires`, `ensures` и `invariant` по умолчанию не
-проверяются во время JVM-выполнения. Флаг `--runtime-asserts` включает проверки,
-которые при нарушении завершаются `AssertionError`.
-
-## Демонстрационные файлы
-
-- `examples/jvm/growarray.funny` — функциональное обновление и нулевое расширение массива.
-- `examples/jvm/copy_array.funny` — независимость исходного массива от обновлённой копии.
-- `examples/jvm/divmod.funny` — множественный результат через JVM `int[]`.
-- `examples/jvm/contracts_demo.funny` — предусловия, постусловия, инвариант и проверки.
-- `examples/jvm/bool_demo.funny` — тип `bool` и его JVM-представление.
-
-## Проверки
+Из корня клона:
 
 ```bash
-python3 run_tests.py
-python3 -m unittest ir_pipeline.tests.test_ir_pipeline
-python3 -m unittest test_jvm
-# Все три команды одним запуском:
-python3 run_all_tests.py
+python funnyc.py run examples/jvm/sqrt.funny --func main --args 16
+python run_all_tests.py
 ```
 
-Результаты `run_all_tests.py` показывают отдельно фронтенд, IR/оптимизации и JVM backend.
+`funnyc.py run` сам компилирует класс и runner; `FunnyRunner.class` автоматически
+собирается через `javac`, если отсутствует или устарел.
+
+## Сценарий защиты
+
+Сквозной пример `examples/jvm/sqrt.funny` по стадиям:
+
+```bash
+python funnyc.py tokens examples/jvm/sqrt.funny
+python funnyc.py ast examples/jvm/sqrt.funny
+python funnyc.py tac examples/jvm/sqrt.funny
+python funnyc.py cfg examples/jvm/sqrt.funny
+python funnyc.py opt examples/jvm/sqrt.funny --opt=const,algebraic,dce,cse
+python funnyc.py compile examples/jvm/sqrt.funny -o .
+python funnyc.py run examples/jvm/sqrt.funny --func main --args 16
+java -cp ".:runtime/funny-runtime.jar" sqrt 16
+javap -c -classpath ".:runtime/funny-runtime.jar" sqrt
+python funnyc.py verify examples/jvm/sqrt.funny
+python funnyc.py verify examples/verify/sqrt_bad_inv.funny
+python verify_examples.py
+```
+
+Ожидаемые результаты исполнения: `run` и прямой Java запуск печатают `4`; `verify`
+для sqrt завершается с `unsat` и кодом 0, а `sqrt_bad_inv.funny` показывает `sat`
+и контрпример, завершаясь с кодом 1. В Windows замените `:` в classpath на `;`.
+`cfg --dot` выдаёт Graphviz DOT; `ast --json` печатает JSON AST, `ast --desugar`
+показывает array-update как `store`-вызов.
+
+## Сборка и тесты
+
+```bash
+python funnyc.py compile examples/jvm/sqrt.funny -o build/sqrt --keep-j
+python funnyc.py run examples/jvm/divmod.funny --func divmod --args 17 5
+python run_tests.py
+python -m unittest ir_pipeline.tests.test_ir_pipeline
+python -m unittest test_jvm
+python -m unittest test_verify
+python run_all_tests.py
+```
+
+Полный runner запускает четыре набора: frontend snapshots/unit tests, IR и оптимизации,
+JVM backend, VC verification. Верификационные примеры и их ожидаемые статусы запускаются
+отдельно через `python verify_examples.py`. SMT-LIB2 задачи сохраняются флагом
+`python funnyc.py verify <file.funny> --dump-smt <dir>`.
+
+## Отчёты
+
+- [Отчёт T0](docs/report-t0.md)
+- [Отчёт T1](docs/report-t1.md)
+- [Итоговый отчёт](docs/report-final.md)
+
+## Примеры
+
+- `examples/jvm/sqrt.funny`, `examples/jvm/reverse.funny` — официальные контрактные примеры.
+- `examples/jvm/growarray.funny`, `copy_array.funny` — иммутабельные массивы.
+- `examples/jvm/divmod.funny` — multiple return через JVM `int[]`.
+- `examples/jvm/contracts_demo.funny` — contracts и runtime asserts.
+- `examples/jvm/bool_demo.funny` — `bool` в JVM ABI.
+- `examples/verify/` — три доказуемых и три намеренно нарушающих contract программы.

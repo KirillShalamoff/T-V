@@ -8,10 +8,14 @@ import sys
 import tempfile
 from pathlib import Path
 
+from funny_ast import desugar, to_json, to_sexp
+from lexer import Lexer
 from semantic import analyze
+from ir_pipeline.cfg import build_cfg
 from ir_pipeline.lowering import lower_program
 from ir_pipeline.optimize import OptimizationOptions, optimize_program
 from jvm_codegen import CodegenError, assemble_jasmin, generate_jasmin
+from vc_verify import VerificationError, verify_file
 
 
 ROOT = Path(__file__).resolve().parent
@@ -53,8 +57,7 @@ def compile_source(source: Path, out_dir: Path, class_name: str | None,
     chosen_name = class_name or default_class_name(source)
     analysis = analyze(source.read_text(encoding="utf-8"))
     if not analysis.ok:
-        for diagnostic in analysis.errors:
-            print(diagnostic.with_code() if diagnostic.code else str(diagnostic), file=sys.stderr)
+        _print_diagnostics(analysis.errors)
         raise ValueError("Funny analysis failed")
     module = lower_program(analysis.program)
     options = OptimizationOptions(
@@ -104,13 +107,97 @@ def _optimization_options(parser: argparse.ArgumentParser, command: str) -> None
 
 
 def _selected_optimizations(args) -> set[str]:
-    selected = set() if args.no_opt else {
+    selected = set() if getattr(args, "no_opt", False) else {
         item.strip() for item in args.opt.split(",") if item.strip()
     }
     unknown = selected - OPTIMIZATIONS
     if unknown:
         raise ValueError(f"unknown optimization(s): {', '.join(sorted(unknown))}")
     return selected
+
+
+def _diagnostic_text(diagnostic) -> str:
+    code = diagnostic.code
+    if not code:
+        code = "LEX" if any(word in diagnostic.message for word in
+                            ("unexpected character", "unterminated string")) else "SYNTAX"
+    return f"{diagnostic.severity}[{code}]: {diagnostic.message} at {diagnostic.line}:{diagnostic.col}"
+
+
+def _print_diagnostics(diagnostics) -> None:
+    for diagnostic in diagnostics:
+        print(_diagnostic_text(diagnostic), file=sys.stderr)
+
+
+def _read_source(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise FileNotFoundError(f"cannot read Funny source {path}: {exc}") from exc
+
+
+def _display_cfg(module, dot: bool) -> str:
+    cfgs = [build_cfg(function) for function in module.functions]
+    if dot:
+        return "\n".join(cfg.to_dot().rstrip() for cfg in cfgs) + "\n"
+    lines = []
+    for cfg in cfgs:
+        lines.append(f"CFG {cfg.name}:")
+        for block in cfg.blocks:
+            predecessors = ", ".join(sorted(block.predecessors)) or "-"
+            successors = ", ".join(sorted(block.successors)) or "-"
+            lines.append(f"  {block.label}  preds=[{predecessors}] succ=[{successors}]")
+            lines.extend(f"    {instruction}" for instruction in block.instructions)
+    return "\n".join(lines) + "\n"
+
+
+def _inspection_command(args) -> int:
+    source_text = _read_source(args.file)
+    if args.command == "tokens":
+        lexer = Lexer(source_text)
+        tokens = lexer.tokens()
+        for token in tokens:
+            print(f"{token.kind:<10} {token.lexeme!r} {token.line}:{token.col}")
+        analysis = analyze(source_text)
+        if not analysis.ok:
+            _print_diagnostics(analysis.errors)
+            return 1
+        return 0
+
+    analysis = analyze(source_text)
+    if not analysis.ok:
+        _print_diagnostics(analysis.errors)
+        return 1
+    if args.command == "ast":
+        program = desugar(analysis.program) if args.desugar else analysis.program
+        print(to_json(program) if args.json else to_sexp(program))
+        return 0
+
+    module = lower_program(analysis.program)
+    if args.command == "tac":
+        print(module.text(), end="")
+        return 0
+    if args.command == "cfg":
+        print(_display_cfg(module, args.dot), end="")
+        return 0
+    if args.command == "opt":
+        selected = _selected_optimizations(args)
+        options = OptimizationOptions(
+            const_prop="const" in selected,
+            algebra="algebraic" in selected,
+            dce="dce" in selected,
+            cse="cse" in selected,
+        )
+        optimized = optimize_program(module, options)
+        before_count = sum(len(function.instructions) for function in module.functions)
+        after_count = sum(len(function.instructions) for function in optimized.functions)
+        print("=== IR before optimization ===")
+        print(module.text(), end="")
+        print("=== IR after optimization ===")
+        print(optimized.text(), end="")
+        print(f"Instructions: {before_count} -> {after_count} (removed {before_count - after_count})")
+        return 0
+    return 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -129,8 +216,50 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("-o", "--out-dir", type=Path)
     run_parser.add_argument("--class-name")
     _optimization_options(run_parser, "run")
+
+    tokens_parser = subparsers.add_parser("tokens", help="print lexer tokens")
+    tokens_parser.add_argument("file", type=Path)
+
+    ast_parser = subparsers.add_parser("ast", help="print the parsed AST")
+    ast_parser.add_argument("file", type=Path)
+    ast_parser.add_argument("--desugar", action="store_true", help="rewrite array assignments as store calls")
+    ast_parser.add_argument("--json", action="store_true", help="print JSON instead of S-expression")
+
+    tac_parser = subparsers.add_parser("tac", help="print unoptimized TAC IR")
+    tac_parser.add_argument("file", type=Path)
+
+    cfg_parser = subparsers.add_parser("cfg", help="print CFG blocks and edges")
+    cfg_parser.add_argument("file", type=Path)
+    cfg_parser.add_argument("--dot", action="store_true", help="print Graphviz DOT")
+
+    opt_parser = subparsers.add_parser("opt", help="print IR before and after optimization")
+    opt_parser.add_argument("file", type=Path)
+    opt_parser.add_argument("--opt", default="const,algebraic,dce,cse",
+                            help="comma-separated optimizations: const,algebraic,dce,cse")
+
+    verify_parser = subparsers.add_parser("verify", help="verify contracts with weakest preconditions and Z3")
+    verify_parser.add_argument("file", type=Path)
+    verify_parser.add_argument("--dump-smt", type=Path, help="write each verification condition as .smt2")
+
     args = parser.parse_args(argv)
     try:
+        if args.command == "verify":
+            conditions = verify_file(args.file, args.dump_smt)
+            for condition in conditions:
+                if condition.status == "unsat":
+                    print(f"{condition.function}.{condition.name}: VERIFIED (unsat)")
+                else:
+                    print(f"{condition.function}.{condition.name}: FAILED ({condition.status})")
+                    if condition.counterexample:
+                        values = ", ".join(f"{name}={value}"
+                                            for name, value in sorted(condition.counterexample.items()))
+                        print(f"  counterexample: {values}")
+            failures = [condition for condition in conditions if condition.status != "unsat"]
+            print(f"Verdict: {'VERIFIED' if not failures else 'FAILED'} "
+                  f"({len(conditions) - len(failures)}/{len(conditions)} VCs unsat)")
+            return 1 if failures else 0
+        if args.command in {"tokens", "ast", "tac", "cfg", "opt"}:
+            return _inspection_command(args)
         selected = _selected_optimizations(args)
         source = args.file.resolve()
         class_name = args.class_name or default_class_name(source)
@@ -153,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
                 check=False,
             )
             return completed.returncode
-    except (CodegenError, FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
+    except (CodegenError, VerificationError, FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
         if str(exc) != "Funny analysis failed":
             print(f"funnyc: {exc}", file=sys.stderr)
         return 1

@@ -35,19 +35,28 @@
 
 Часть 1 — EBNF. Это грамматика со слайда «Язык Funny: минимальный набор
 конструкций». Всё, что отличается от слайда, помечено [Δn]; причины описаны в
-PROJECT_REPORT.md.
+docs/report-final.md.
 
-program  := function+                                              [Δ1]
-function := "function" IDENT "(" params ")" "returns" return_list          [HW3]
+program  := top_decl+                                              [Δ1]
+top_decl := "function"? IDENT "(" params ")" top_suffix
+top_suffix := "=>" expr | function_tail
+function_tail := "requires" expr "returns" return_list post_header
+               | "returns" return_list post_header
+post_header := "requires" expr (ensures uses?)? block
+             | "ensures" expr uses? block
+             | block
+             [HW3: uses без ensures разрешён только при наличии requires; bare legacy case остаётся отрицательным]
+formula  := IDENT "(" params ")" "=>" expr
 return_list := return_item ("," return_item)* | "(" return_item ("," return_item)* ")"
 return_item := IDENT (":" type)?
-            requires? ensures? block
 params   := (param ("," param)*)?
 param    := IDENT (":" type)?                                          [HW3]
 type     := TYPE ("[" "]")*            TYPE = int | bool | string      [HW3]
           | "array" "<" type ">" ("[" "]")*                              [HW3, как на слайде]
 requires := "requires" expr
 ensures  := "ensures" expr
+uses     := "uses" local ("," local)*
+local    := IDENT (":" type)?
 block    := "{" stmt* "}"
 stmt     := assign ";"? | var ";"? | if | while | assert ";"? | assume ";"? | block   [Δ2]
 var      := "var" IDENT (":" type)? ("=" expr)?                        [HW3]
@@ -60,9 +69,9 @@ assert   := "assert" expr
 assume   := "assume" expr
 
 expr     := or_expr
-or_expr  := and_expr ("or" and_expr)*
-and_expr := not_expr ("and" not_expr)*
-not_expr := "not" not_expr | cmp_expr
+or_expr  := and_expr (("or" | "||") and_expr)*
+and_expr := not_expr (("and" | "&&") not_expr)*
+not_expr := ("not" | "!") not_expr | cmp_expr
 cmp_expr := add_expr (("==" | "!=" | "<" | "<=" | ">" | ">=") add_expr)?
 add_expr := mul_expr (("+" | "-") mul_expr)*
 mul_expr := unary (("*" | "/") unary)*
@@ -71,6 +80,7 @@ primary  := INT | STRING | "true" | "false" | IDENT                  [HW3: STRIN
           | IDENT ("[" expr "]")+                                      [HW3: a[i][j]]
           | "[" (expr ("," expr)*)? "]"                                [HW3: литерал массива]
           | IDENT "(" (expr ("," expr)*)? ")"                          [Δ4]
+          | ("forall" | "exists") "(" IDENT ":" type "|" expr ")"
           | "length" "(" expr ")"                                      [Δ4]
           | "(" expr ")"
 
@@ -94,9 +104,17 @@ primary  := INT | STRING | "true" | "false" | IDENT                  [HW3: STRIN
 ε — пустая цепочка, остальные имена — нетерминалы.
 
 ### LL1 BEGIN
-program      ::= function functions EOF
-functions    ::= function functions | ε
-function     ::= 'function' IDENT '(' params ')' 'returns' return_list requires ensures block
+program      ::= top_decl top_tail EOF
+top_tail     ::= top_decl top_tail | ε
+top_decl     ::= 'function' IDENT '(' params ')' top_suffix | IDENT '(' params ')' top_suffix
+top_suffix   ::= '=>' expr | function_tail
+function_tail ::= 'requires' expr 'returns' return_list post_no_req | 'returns' return_list post_legacy
+post_no_req  ::= 'uses' locals block | 'ensures' expr uses_opt block | block
+post_legacy  ::= 'requires' expr requires_end block | 'ensures' expr uses_opt block | block
+requires_end ::= 'uses' locals | ensures_opt
+ensures_opt  ::= 'ensures' expr uses_opt | ε
+uses_opt     ::= 'uses' locals | ε
+formula      ::= IDENT '(' params ')' '=>' expr
 return_list  ::= return_item return_tail | '(' return_item return_tail ')'
 return_item  ::= IDENT type_ann
 return_tail  ::= ',' return_item return_tail | ε
@@ -108,6 +126,9 @@ type         ::= TYPE dims | 'array' '<' type '>' dims
 dims         ::= '[' ']' dims | ε
 requires     ::= 'requires' expr | ε
 ensures      ::= 'ensures' expr | ε
+locals       ::= local local_tail
+local_tail   ::= ',' local local_tail | ε
+local        ::= IDENT type_ann
 block        ::= '{' stmts '}'
 stmts        ::= stmt stmts | ε
 stmt         ::= IDENT assign_tail semi | 'var' IDENT type_ann init semi | if_stmt | while_stmt | 'assert' expr semi | 'assume' expr semi | block
@@ -137,7 +158,8 @@ mul_expr     ::= unary mul_tail
 mul_tail     ::= mul_op unary mul_tail | ε
 mul_op       ::= '*' | '/'
 unary        ::= '-' unary | primary
-primary      ::= INT | STRING | 'true' | 'false' | IDENT ident_tail | 'length' '(' expr ')' | '(' expr ')' | '[' args ']'
+primary      ::= INT | STRING | 'true' | 'false' | IDENT ident_tail | 'length' '(' expr ')' | '(' expr ')' | '[' args ']' | quantifier
+quantifier   ::= 'forall' '(' IDENT ':' type '|' expr ')' | 'exists' '(' IDENT ':' type '|' expr ')'
 ident_tail   ::= '[' expr ']' index_tail | '(' args ')' | ε
 args         ::= expr args_tail | ε
 args_tail    ::= ',' expr args_tail | ε

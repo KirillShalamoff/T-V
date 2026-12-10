@@ -1,0 +1,12 @@
+sum_to(n: int) requires n >= 0
+    returns r: int
+    ensures 2 * r == n * (n - 1)
+    uses i: int {
+    i = 0;
+    r = 0;
+    while (i < n)
+        invariant 2 * r == i * (i - 1) and i <= n {
+        r = r + i;
+        i = i + 1;
+    }
+}

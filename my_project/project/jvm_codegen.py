@@ -428,7 +428,143 @@ def generate_jasmin(module: ModuleIR, class_name: str = "FunnyProgram",
         emitter = _FunctionEmitter(module, function, class_name, runtime_asserts)
         lines.extend(emitter.emit())
         lines.append("")
+    main_function = next((function for function in module.functions if function.name == "main"), None)
+    if main_function is not None:
+        lines.extend(_emit_java_main(main_function, class_name))
     return "\n".join(lines)
+
+
+def _emit_java_main(function: FunctionIR, class_name: str) -> list[str]:
+    params = function.params
+    return_types = function.return_types
+    usage_types = " ".join(f"<{param.type}>" for param in params)
+    count_ok = "L_funny_args_ok"
+    code = [
+        ".method public static main([Ljava/lang/String;)V",
+        "  .limit stack 64",
+        f"  .limit locals {len(params) + 2}",
+        "  aload_0",
+        "  arraylength",
+        f"  {_const_instruction(len(params), 'int')}",
+        f"  if_icmpge {count_ok}",
+        "  getstatic java/lang/System/err Ljava/io/PrintStream;",
+        f'  ldc "Usage: {class_name} {usage_types}"',
+        "  invokevirtual java/io/PrintStream/println(Ljava/lang/String;)V",
+        "  iconst_1",
+        "  invokestatic java/lang/System/exit(I)V",
+        "  return",
+        f"{count_ok}:",
+    ]
+    for index, param in enumerate(params):
+        code.extend(["  aload_0", f"  {_const_instruction(index, 'int')}", "  aaload"])
+        if param.type == "int":
+            code.append("  invokestatic java/lang/Integer/parseInt(Ljava/lang/String;)I")
+            code.append(f"  istore {index + 1}")
+        elif param.type == "bool":
+            code.append(f"  invokestatic {class_name}/funny$parseBool(Ljava/lang/String;)Z")
+            code.append(f"  istore {index + 1}")
+        elif param.type == "array<int>":
+            code.append(f"  invokestatic {class_name}/funny$parseArray(Ljava/lang/String;)LImmutableIntArray;")
+            code.append(f"  astore {index + 1}")
+        elif param.type == "string":
+            code.append(f"  astore {index + 1}")
+        else:
+            raise CodegenError(f"unsupported main parameter type {param.type!r}")
+
+    descriptor = _method_descriptor(params, return_types)
+    code.extend(f"  {('aload' if param.type in ('array<int>', 'string') else 'iload')} {index + 1}"
+                for index, param in enumerate(params))
+    code.append(f"  invokestatic {class_name}/main{descriptor}")
+    result_slot = len(params) + 1
+    result_type = "array<int>" if len(return_types) > 1 else return_types[0]
+    code.append(f"  {'astore' if result_type in ('array<int>', 'string') else 'istore'} {result_slot}")
+    code.append("  getstatic java/lang/System/out Ljava/io/PrintStream;")
+    if len(return_types) > 1:
+        code.extend([f"  aload {result_slot}",
+                     "  invokestatic java/util/Arrays/toString([I)Ljava/lang/String;",
+                     "  invokevirtual java/io/PrintStream/println(Ljava/lang/String;)V"])
+    elif result_type == "array<int>":
+        code.extend([f"  aload {result_slot}",
+                     f"  invokestatic {class_name}/funny$formatArray(LImmutableIntArray;)Ljava/lang/String;",
+                     "  invokevirtual java/io/PrintStream/println(Ljava/lang/String;)V"])
+    elif result_type == "string":
+        code.extend([f"  aload {result_slot}",
+                     "  invokevirtual java/io/PrintStream/println(Ljava/lang/String;)V"])
+    elif result_type == "bool":
+        code.extend([f"  iload {result_slot}", "  invokevirtual java/io/PrintStream/println(Z)V"])
+    else:
+        code.extend([f"  iload {result_slot}", "  invokevirtual java/io/PrintStream/println(I)V"])
+    code.extend(["  return", ".end method", ""])
+    if any(param.type == "bool" for param in params):
+        code.extend(_emit_parse_bool())
+    if any(param.type == "array<int>" for param in params):
+        code.extend(_emit_parse_array())
+    if len(return_types) == 1 and return_types[0] == "array<int>":
+        code.extend(_emit_format_array())
+    return code
+
+
+def _emit_parse_bool() -> list[str]:
+    return [
+        ".method private static funny$parseBool(Ljava/lang/String;)Z",
+        "  .limit stack 2", "  .limit locals 1",
+        "  aload_0", '  ldc "1"',
+        "  invokevirtual java/lang/String/equals(Ljava/lang/Object;)Z",
+        "  ifeq L_funny_parse_bool_normal", "  iconst_1", "  ireturn",
+        "L_funny_parse_bool_normal:", "  aload_0",
+        "  invokestatic java/lang/Boolean/parseBoolean(Ljava/lang/String;)Z",
+        "  ireturn", ".end method", "",
+    ]
+
+
+def _emit_parse_array() -> list[str]:
+    return [
+        ".method private static funny$parseArray(Ljava/lang/String;)LImmutableIntArray;",
+        "  .limit stack 5", "  .limit locals 4",
+        "  aload_0", "  invokevirtual java/lang/String/trim()Ljava/lang/String;", "  astore_0",
+        "  aload_0", "  invokevirtual java/lang/String/isEmpty()Z", "  ifne L_funny_array_empty",
+        "  aload_0", "  iconst_0", "  invokevirtual java/lang/String/charAt(I)C", "  bipush 91",
+        "  if_icmpne L_funny_array_unbracketed",
+        "  aload_0", "  iconst_1", "  aload_0", "  invokevirtual java/lang/String/length()I",
+        "  iconst_1", "  isub", "  invokevirtual java/lang/String/substring(II)Ljava/lang/String;",
+        "  invokevirtual java/lang/String/trim()Ljava/lang/String;", "  astore_0",
+        "L_funny_array_unbracketed:",
+        "  aload_0", "  invokevirtual java/lang/String/isEmpty()Z", "  ifne L_funny_array_empty",
+        '  aload_0', '  ldc ","',
+        "  invokevirtual java/lang/String/split(Ljava/lang/String;)[Ljava/lang/String;", "  astore_1",
+        "  aload_1", "  arraylength", "  newarray int", "  astore_2",
+        "  iconst_0", "  istore_3", "L_funny_array_loop:",
+        "  iload_3", "  aload_1", "  arraylength", "  if_icmpge L_funny_array_done",
+        "  aload_2", "  iload_3", "  aload_1", "  iload_3", "  aaload",
+        "  invokevirtual java/lang/String/trim()Ljava/lang/String;",
+        "  invokestatic java/lang/Integer/parseInt(Ljava/lang/String;)I", "  iastore",
+        "  iinc 3 1", "  goto L_funny_array_loop", "L_funny_array_done:",
+        "  aload_2", "  invokestatic ImmutableIntArray/copyOf([I)LImmutableIntArray;", "  areturn",
+        "L_funny_array_empty:", "  invokestatic ImmutableIntArray/of()LImmutableIntArray;", "  areturn",
+        ".end method", "",
+    ]
+
+
+def _emit_format_array() -> list[str]:
+    return [
+        ".method private static funny$formatArray(LImmutableIntArray;)Ljava/lang/String;",
+        "  .limit stack 3", "  .limit locals 3",
+        "  new java/lang/StringBuilder", "  dup", '  ldc "["',
+        "  invokespecial java/lang/StringBuilder/<init>(Ljava/lang/String;)V", "  astore_1",
+        "  iconst_0", "  istore_2", "L_funny_format_loop:",
+        "  iload_2", "  aload_0", "  invokevirtual ImmutableIntArray/length()I",
+        "  if_icmpge L_funny_format_done", "  iload_2", "  ifeq L_funny_format_value",
+        "  aload_1", '  ldc ", "',
+        "  invokevirtual java/lang/StringBuilder/append(Ljava/lang/String;)Ljava/lang/StringBuilder;", "  pop",
+        "L_funny_format_value:", "  aload_1", "  aload_0", "  iload_2",
+        "  invokevirtual ImmutableIntArray/get(I)I",
+        "  invokevirtual java/lang/StringBuilder/append(I)Ljava/lang/StringBuilder;", "  pop",
+        "  iinc 2 1", "  goto L_funny_format_loop", "L_funny_format_done:",
+        "  aload_1", '  ldc "]"',
+        "  invokevirtual java/lang/StringBuilder/append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+        "  invokevirtual java/lang/StringBuilder/toString()Ljava/lang/String;", "  areturn",
+        ".end method", "",
+    ]
 
 
 def assemble_jasmin(j_file: str | Path, out_dir: str | Path, jasmin_jar: str | Path) -> Path:

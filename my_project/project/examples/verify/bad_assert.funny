@@ -1,0 +1,4 @@
+bad_assert(x: int) returns r: int {
+    assert x > 0;
+    r = x;
+}

@@ -11,6 +11,7 @@ SUITES = (
     ("Frontend (run_tests.py)", [sys.executable, "run_tests.py"]),
     ("IR and optimizations", [sys.executable, "-m", "unittest", "ir_pipeline.tests.test_ir_pipeline"]),
     ("JVM backend", [sys.executable, "-m", "unittest", "test_jvm"]),
+    ("VC verification", [sys.executable, "-m", "unittest", "test_verify"]),
 )
 
 

@@ -1,6 +1,8 @@
 """Lower checked HW3 AST to typed, explicit-control-flow three-address IR."""
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass, replace
+
 import ftypes
 import funny_ast as A
 from ir_pipeline.ir import FunctionIR, Instruction, ModuleIR, Operand
@@ -10,6 +12,33 @@ def typename(ty) -> str:
     if ty is None:
         raise ValueError("HW4 requires an annotated AST: call semantic.analyze first")
     return ftypes.show(ftypes.zonk(ty))
+
+
+def contains_quantifier(node, seen_formulas=None) -> bool:
+    if isinstance(node, A.Quantifier):
+        return True
+    if isinstance(node, A.Call) and getattr(getattr(node, "symbol", None), "kind", None) == "formula":
+        seen_formulas = set() if seen_formulas is None else seen_formulas
+        formula = node.symbol.node
+        key = id(formula)
+        if key not in seen_formulas:
+            seen_formulas.add(key)
+            if contains_quantifier(formula.body, seen_formulas):
+                return True
+    if isinstance(node, list):
+        return any(contains_quantifier(item, seen_formulas) for item in node)
+    if is_dataclass(node):
+        return any(contains_quantifier(getattr(node, field.name), seen_formulas)
+                   for field in fields(node) if field.name != "pos")
+    return False
+
+
+def copy_annotated(node, **changes):
+    clone = replace(node, **changes)
+    for attribute in ("ty", "symbol", "signature", "return_types"):
+        if hasattr(node, attribute):
+            setattr(clone, attribute, getattr(node, attribute))
+    return clone
 
 
 class Lowerer:
@@ -105,6 +134,8 @@ class Lowerer:
             self.emit("array_get", dst=result, args=(base, idx), pos=node.pos)
             return result
         if isinstance(node, A.Call):
+            if getattr(node.symbol, "kind", None) == "formula":
+                return self.expression(self.inline_formula(node))
             return self.call_outputs(node)[0]
         if isinstance(node, A.UnaryOp):
             # The token 2147483648 by itself doesn't fit JVM int, but the
@@ -125,6 +156,44 @@ class Lowerer:
             self.emit("binop", dst=result, args=(left, right), operator=node.op, pos=node.pos)
             return result
         raise TypeError(f"unsupported AST expression: {node!r}")
+
+    def inline_formula(self, call: A.Call):
+        formula = call.symbol.node
+        bindings = {id(symbol): arg for symbol, arg in zip(formula.param_symbols, call.args)}
+        return self._substitute_formula(formula.body, bindings, {id(formula)})
+
+    def _substitute_formula(self, node, bindings, expanding):
+        if isinstance(node, A.Ident):
+            return bindings.get(id(getattr(node, "symbol", None)), node)
+        if isinstance(node, A.Call):
+            args = [self._substitute_formula(arg, bindings, expanding) for arg in node.args]
+            if getattr(node.symbol, "kind", None) == "formula":
+                formula = node.symbol.node
+                if id(formula) in expanding:
+                    raise ValueError(f"recursive formula '{formula.name}' cannot be lowered")
+                nested = {id(symbol): arg for symbol, arg in zip(formula.param_symbols, args)}
+                return self._substitute_formula(formula.body, nested, expanding | {id(formula)})
+            return copy_annotated(node, args=args)
+        if isinstance(node, A.BinaryOp):
+            return copy_annotated(node,
+                                  left=self._substitute_formula(node.left, bindings, expanding),
+                                  right=self._substitute_formula(node.right, bindings, expanding))
+        if isinstance(node, A.UnaryOp):
+            return copy_annotated(node, operand=self._substitute_formula(node.operand, bindings, expanding))
+        if isinstance(node, A.ArrayIndex):
+            return copy_annotated(node,
+                                  base=self._substitute_formula(node.base, bindings, expanding),
+                                  index=self._substitute_formula(node.index, bindings, expanding))
+        if isinstance(node, A.ArrayLit):
+            return copy_annotated(node, elems=[self._substitute_formula(item, bindings, expanding)
+                                               for item in node.elems])
+        if isinstance(node, A.Quantifier):
+            return copy_annotated(node, body=self._substitute_formula(node.body, bindings, expanding))
+        return node
+
+    def assertion(self, expression, pos=None):
+        if expression is not None and not contains_quantifier(expression):
+            self.emit("assert", args=(self.expression(expression),), pos=pos or expression.pos)
 
     def call_outputs(self, node: A.Call) -> list[Operand]:
         args = tuple(self.expression(arg) for arg in node.args)
@@ -232,8 +301,7 @@ class Lowerer:
             self.emit("jump", target=head)
             self.mark(head)
             if s.invariant is not None:
-                inv = self.expression(s.invariant)
-                self.emit("assert", args=(inv,), pos=s.invariant.pos)
+                self.assertion(s.invariant, s.invariant.pos)
             cond = self.expression(s.cond)
             self.emit("branch", args=(cond,), target=body, false_target=end, pos=s.pos)
             self.mark(body)
@@ -241,11 +309,10 @@ class Lowerer:
             self.emit("jump", target=head)
             self.mark(end)
         elif isinstance(s, A.Assert):
-            value = self.expression(s.expr)
-            self.emit("assert", args=(value,), pos=s.pos)
+            self.assertion(s.expr, s.pos)
         elif isinstance(s, A.Assume):
-            value = self.expression(s.expr)
-            self.emit("assume", args=(value,), pos=s.pos)
+            if not contains_quantifier(s.expr):
+                self.emit("assume", args=(self.expression(s.expr),), pos=s.pos)
         else:
             raise TypeError(f"unsupported statement in HW4: {s!r}")
 
@@ -255,11 +322,9 @@ class Lowerer:
         self.mark(f"{f.name}_entry")
         for array in self.array_initializers:
             self.emit("array_new", dst=array, args=(), pos=f.pos)
-        if f.requires is not None:
-            self.emit("assert", args=(self.expression(f.requires),), pos=f.requires.pos)
+        self.assertion(f.requires)
         self.block(f.body)
-        if f.ensures is not None:
-            self.emit("assert", args=(self.expression(f.ensures),), pos=f.ensures.pos)
+        self.assertion(f.ensures)
         self.emit("return", args=tuple(self.ir.results), pos=f.pos)
         return self.ir
 

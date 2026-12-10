@@ -17,8 +17,8 @@ from __future__ import annotations
 from typing import List, Optional, Tuple
 
 from funny_ast import (ArrayIndex, ArrayLit, Assert, Assign, Assume, BinaryOp, Block, Bool, Call,
-                       Function, Ident, If, Int, Program, Str, TupleAssign, TypeName, UnaryOp,
-                       VarDecl, While)
+                       FormulaDef, Function, Ident, If, Int, Program, Quantifier, Str, TupleAssign,
+                       TypeName, UnaryOp, VarDecl, While)
 from lexer import EOF, Diagnostic, Lexer, Token, describe
 
 # ПРИОРИТЕТ: какие токены — операторы какого уровня (см. ЭТАП 8).
@@ -171,20 +171,26 @@ class Parser:
     # Пустой ввод — тоже ошибка (на слайде он в негативных тестах).
     def parse_program(self) -> Program:
         """program ::= function functions EOF"""
-        functions = []
+        functions, formulas = [], []
         if self.at(EOF):
             self.report("expected 'function' but got end of input", note="empty program")
         while not self.at(EOF):
-            if self.at("FUNCTION"):
-                fn = self.parse_function()
-                if fn is not None:
-                    functions.append(fn)
+            if self.at("FUNCTION") or (self.at("IDENT") and self.lex.peek().kind == "("):
+                declaration = self.parse_function()
+                if isinstance(declaration, FormulaDef):
+                    formulas.append(declaration)
+                elif declaration is not None:
+                    functions.append(declaration)
             else:
                 # ЭТАП 9.6. Паника на верхнем уровне: якоря — 'function' и EOF.
-                self.report(f"unexpected {describe(self.tok)}, expected 'function' or end of input")
+                tok = self.tok
+                first_error = self.first_error_index
+                self.report(f"unexpected {describe(tok)}, expected 'function' or end of input")
+                if first_error is None and tok.kind == "IDENT":
+                    self.first_error_index = self.index + 1
                 self.advance()
                 self.skip_until({"FUNCTION", EOF})
-        return Program(functions)
+        return Program(functions, formulas=formulas)
 
     # ЭТАП 6.1. Функция — почти слово в слово демо со слайда.
     # Заголовок читается строго по порядку правила: function, имя, параметры,
@@ -192,12 +198,14 @@ class Parser:
     # requires ::= 'requires' expr | ε, а в коде — просто if по текущему токену.
     # Пример: function f(x) returns r requires x > 0 { ... }
     #   -> Function(name='f', params=['x'], returns='r', requires=(> x 0), ensures=None, body=...)
-    def parse_function(self) -> Optional[Function]:
-        """function ::= 'function' IDENT '(' params ')' 'returns' return_vars requires ensures block"""
+    def parse_function(self) -> Optional[Function | FormulaDef]:
+        """Parse optional-keyword functions and top-level formula definitions."""
         start = self.tok
+        has_function_keyword = self.at("FUNCTION")
         name = None
         try:
-            self.expect("FUNCTION")
+            if has_function_keyword:
+                self.advance()
             name_tok = self.expect("IDENT")
             name = name_tok.lexeme
             self.expect("(")
@@ -205,6 +213,17 @@ class Parser:
             if not params and not self.at(")"):
                 self.error(f"expected identifier or ')' but got {describe(self.tok)}")
             self.expect(")")
+            if self.at("=>"):
+                self.advance()
+                formula = FormulaDef(name, [p for p, _, _ in params],
+                                     [t for _, t, _ in params], self.parse_expr(), pos=self.pos(start))
+                formula.name_pos = self.pos(name_tok)
+                formula.param_pos = [pp for _, _, pp in params]
+                return formula
+            requires = None
+            if self.at("REQUIRES"):
+                self.advance()
+                requires = self.parse_expr()
             self.expect("RETURNS")
             parenthesized_returns = self.at("(")
             if parenthesized_returns:
@@ -220,13 +239,25 @@ class Parser:
             ret_tok = return_tokens[0]
             ret = ret_tok.lexeme
             ret_type = return_types[0]
-            requires = ensures = None
-            if self.at("REQUIRES"):
+            if requires is None and self.at("REQUIRES"):
                 self.advance()
                 requires = self.parse_expr()
+            ensures = None
             if self.at("ENSURES"):
                 self.advance()
                 ensures = self.parse_expr()
+            locals_ = []
+            if self.at("USES"):
+                typed_return = any(return_types)
+                if requires is None and ensures is None and has_function_keyword and not typed_return:
+                    self.error("expected '{' but got 'uses'")
+                self.advance()
+                while True:
+                    local = self.expect("IDENT")
+                    locals_.append(VarDecl(local.lexeme, self.parse_type_ann(), pos=self.pos(local)))
+                    if not self.at(","):
+                        break
+                    self.advance()
         except SyntaxErr:
             # ЭТАП 9.5. Паника в заголовке функции: пропускаем до '{' (начало тела)
             # или до следующей 'function'. Тело всё равно разбираем — чтобы найти
@@ -247,7 +278,7 @@ class Parser:
         fn = Function(name, [p for p, _, _ in params], ret, requires, ensures, body,
                       param_types=[t for _, t, _ in params], returns_type=ret_type, pos=self.pos(start),
                       return_vars=[tok.lexeme for tok in return_tokens] if len(return_tokens) > 1 else [],
-                      return_types=return_types if len(return_types) > 1 else [])
+                      return_types=return_types if len(return_types) > 1 else [], locals=locals_)
         # [HW3] Позиции имён (функции, параметров, результата) — для сообщений проверки
         # типов («parameter 'x' declared at 2:12»). Это не поля dataclass, в JSON их нет.
         fn.name_pos = self.pos(name_tok)
@@ -533,7 +564,7 @@ class Parser:
     def parse_or(self):
         """or_expr ::= and_expr or_tail ;  or_tail ::= 'or' and_expr or_tail | ε"""
         left = self.parse_and()
-        while self.at("OR"):
+        while self.at("OR", "||"):
             self.advance()
             left = BinaryOp("or", left, self.parse_and(), pos=left.pos)
         return left
@@ -542,7 +573,7 @@ class Parser:
     def parse_and(self):
         """and_expr ::= not_expr and_tail ;  and_tail ::= 'and' not_expr and_tail | ε"""
         left = self.parse_not()
-        while self.at("AND"):
+        while self.at("AND", "&&"):
             self.advance()
             left = BinaryOp("and", left, self.parse_not(), pos=left.pos)
         return left
@@ -551,7 +582,7 @@ class Parser:
     # Он слабее сравнений: `not a == b` -> (not (== a b)).
     def parse_not(self):
         """not_expr ::= 'not' not_expr | cmp_expr"""
-        if self.at("NOT"):
+        if self.at("NOT", "!"):
             tok = self.advance()
             return UnaryOp("not", self.parse_not(), pos=self.pos(tok))
         return self.parse_cmp()
@@ -640,6 +671,16 @@ class Parser:
             arg = self.parse_expr()
             self.expect(")")
             return Call("length", [arg], pos=pos)
+        if tok.kind in ("FORALL", "EXISTS"):
+            self.advance()
+            self.expect("(")
+            name = self.expect("IDENT")
+            self.expect(":")
+            type_ = self.parse_type()
+            self.expect("|")
+            body = self.parse_expr()
+            self.expect(")")
+            return Quantifier(tok.lexeme, name.lexeme, type_, body, pos=pos)
         if tok.kind == "(":
             self.advance()
             expr = self.parse_expr()

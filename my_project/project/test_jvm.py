@@ -1,3 +1,5 @@
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -139,12 +141,18 @@ class JvmBackendTests(unittest.TestCase):
         )
 
     def run_funny(self, function, *arguments, extra=()):
-        command = [sys.executable, str(COMPILER), "run", str(self.source),
-                   "--func", function]
+        return self.run_source(self.source, function, *arguments, extra=extra)
+
+    def run_source(self, source, function, *arguments, extra=()):
+        command = [sys.executable, str(COMPILER), "run", str(source), "--func", function]
         if arguments:
             command.extend(["--args", *arguments])
         command.extend(extra)
         return subprocess.run(command, text=True, capture_output=True, check=False)
+
+    def run_example(self, filename, function, *arguments, extra=()):
+        source = ROOT / "examples" / "jvm" / filename
+        return self.run_source(source, function, *arguments, extra=extra)
 
     def compile_source(self, source: str, name="negative.funny"):
         path = self.root / name
@@ -249,6 +257,167 @@ class JvmBackendTests(unittest.TestCase):
         result = self.run_funny("contracts_valid", "5", extra=("--runtime-asserts",))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "15")
+
+    def test_official_sqrt_example_with_and_without_runtime_asserts(self):
+        cases = ((0, 0), (1, 1), (15, 3), (16, 4), (100, 10))
+        for runtime_asserts in (False, True):
+            extra = ("--runtime-asserts",) if runtime_asserts else ()
+            for value, expected in cases:
+                with self.subTest(value=value, runtime_asserts=runtime_asserts):
+                    result = self.run_example("sqrt.funny", "main", str(value), extra=extra)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), str(expected))
+        negative = self.run_example("sqrt.funny", "main", "-1", extra=("--runtime-asserts",))
+        self.assertEqual(negative.returncode, 2, negative.stderr)
+        self.assertTrue(negative.stderr.startswith("EXCEPTION:AssertionError:"), negative.stderr)
+
+    def test_official_reverse_example(self):
+        cases = (
+            ("[1, 2, 3, 4]", "4", "[4, 3, 2, 1]"),
+            ("[10, 20, 30, 40, 50]", "5", "[50, 40, 30, 20, 10]"),
+        )
+        for runtime_asserts in (False, True):
+            extra = ("--runtime-asserts",) if runtime_asserts else ()
+            for array, length, expected in cases:
+                with self.subTest(array=array, runtime_asserts=runtime_asserts):
+                    result = self.run_example("reverse.funny", "main", array, length, extra=extra)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
+
+    def test_inferred_uses_local_and_exists_contract(self):
+      source = self.root / "exists_uses.funny"
+      source.write_text(
+        """main(n: int) returns r: bool
+          ensures exists(i: int | i == n)
+          uses temp {
+          temp = n;
+          r = !(temp < n) && (n >= temp || false);
+        }
+        """,
+        encoding="utf-8",
+      )
+      result = self.run_source(source, "main", "9", extra=("--runtime-asserts",))
+      self.assertEqual(result.returncode, 0, result.stderr)
+      self.assertEqual(result.stdout.strip(), "true")
+
+    def test_direct_java_entry_points(self):
+      runtime_jar = ROOT / "runtime" / "funny-runtime.jar"
+      cases = (
+        ("sqrt.funny", "sqrt", ("16",), "4"),
+        ("reverse.funny", "reverse", ("[1,2,3,4]", "4"), "[4, 3, 2, 1]"),
+        ("reverse.funny", "reverse", ("1,2,3,4", "4"), "[4, 3, 2, 1]"),
+      )
+      for filename, class_name, arguments, expected in cases:
+        with self.subTest(class_name=class_name):
+          output = self.root / f"direct-{class_name}"
+          source = ROOT / "examples" / "jvm" / filename
+          compiled = subprocess.run(
+            [sys.executable, str(COMPILER), "compile", str(source), "-o", str(output)],
+            text=True, capture_output=True, check=False,
+          )
+          self.assertEqual(compiled.returncode, 0, compiled.stderr)
+          classpath = os.pathsep.join((str(output), str(runtime_jar)))
+          launched = subprocess.run(
+            ["java", "-cp", classpath, class_name, *arguments],
+            text=True, capture_output=True, check=False,
+          )
+          self.assertEqual(launched.returncode, 0, launched.stderr)
+          self.assertEqual(launched.stdout.strip(), expected)
+
+    def test_direct_java_bool_multiple_returns_and_usage(self):
+      cases = (
+        ("bool_entry.funny", "main(flag: bool) returns r: bool { r = flag; }\n",
+         "bool_entry", ("1",), "true"),
+        ("multi_entry.funny",
+         "main(a: int) returns first: int, second: int { first = a; second = a + 1; }\n",
+         "multi_entry", ("4",), "[4, 5]"),
+      )
+      for filename, program, class_name, arguments, expected in cases:
+        source = self.root / filename
+        source.write_text(program, encoding="utf-8")
+        output = self.root / class_name
+        compiled = subprocess.run(
+          [sys.executable, str(COMPILER), "compile", str(source), "-o", str(output)],
+          text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(compiled.returncode, 0, compiled.stderr)
+        classpath = os.pathsep.join((str(output), str(ROOT / "runtime" / "funny-runtime.jar")))
+        launched = subprocess.run(
+          ["java", "-cp", classpath, class_name, *arguments],
+          text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(launched.returncode, 0, launched.stderr)
+        self.assertEqual(launched.stdout.strip(), expected)
+        if class_name == "bool_entry":
+          false_result = subprocess.run(
+            ["java", "-cp", classpath, class_name, "false"],
+            text=True, capture_output=True, check=False,
+          )
+          self.assertEqual(false_result.returncode, 0, false_result.stderr)
+          self.assertEqual(false_result.stdout.strip(), "false")
+          missing = subprocess.run(
+            ["java", "-cp", classpath, class_name],
+            text=True, capture_output=True, check=False,
+          )
+          self.assertEqual(missing.returncode, 1, missing.stdout)
+          self.assertIn("Usage:", missing.stderr)
+
+    def test_clean_build_recompiles_funny_runner(self):
+      build_dir = ROOT / "build"
+      if build_dir.exists():
+        shutil.rmtree(build_dir)
+      result = self.run_example("sqrt.funny", "main", "16")
+      self.assertEqual(result.returncode, 0, result.stderr)
+      self.assertEqual(result.stdout.strip(), "4")
+      self.assertTrue((build_dir / "runner" / "FunnyRunner.class").is_file())
+
+    def test_pipeline_inspection_cli_commands(self):
+      source = ROOT / "examples" / "jvm" / "sqrt.funny"
+      commands = (
+        (["tokens", str(source)], "IDENT"),
+        (["ast", str(source), "--json"], '"node": "Program"'),
+        (["ast", str(source), "--desugar"], "(program"),
+        (["tac", str(source)], "function main("),
+        (["cfg", str(source)], "CFG main:"),
+        (["cfg", str(source), "--dot"], 'digraph "cfg_main"'),
+        (["opt", str(source), "--opt=const,algebraic,dce,cse"], "Instructions:"),
+      )
+      for arguments, expected in commands:
+        with self.subTest(command=arguments[0], options=arguments[2:]):
+          result = subprocess.run(
+            [sys.executable, str(COMPILER), *arguments],
+            text=True, capture_output=True, check=False,
+          )
+          self.assertEqual(result.returncode, 0, result.stderr)
+          self.assertIn(expected, result.stdout)
+
+    def test_inspection_cli_errors_include_codes_and_positions(self):
+      source = self.root / "invalid_inspection.funny"
+      source.write_text(
+        "function f() returns r: int { r = true; }\n",
+        encoding="utf-8",
+      )
+      for command in ("tokens", "ast", "tac", "cfg", "opt"):
+        with self.subTest(command=command):
+          result = subprocess.run(
+            [sys.executable, str(COMPILER), command, str(source)],
+            text=True, capture_output=True, check=False,
+          )
+          self.assertNotEqual(result.returncode, 0, result.stdout)
+          self.assertIn("error[E201]", result.stderr)
+          self.assertRegex(result.stderr, r"at \d+:\d+")
+
+    def test_uses_without_contracts_with_typed_return(self):
+      programs = (
+        "function f(a: int) returns r: int uses t: int { t = a + 1; r = t; }",
+        "f(a: int) returns r: int uses t: int { t = a + 1; r = t; }",
+      )
+      for index, program in enumerate(programs):
+        source = self.root / f"uses_no_contracts_{index}.funny"
+        source.write_text(program, encoding="utf-8")
+        result = self.run_source(source, "f", "2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "3")
 
     def test_jvm_matches_interpreter_with_and_without_optimizations(self):
         cases = (

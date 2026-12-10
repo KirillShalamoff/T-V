@@ -16,6 +16,11 @@ public final class FunnyRunner {
             Class<?> owner = Class.forName(args[0]);
             Method method = null;
             for (Method candidate : owner.getDeclaredMethods()) {
+                if (candidate.getName().equals("main")
+                        && candidate.getParameterCount() == 1
+                        && candidate.getParameterTypes()[0] == String[].class) {
+                    continue;
+                }
                 if (candidate.getName().equals(args[1])
                         && Modifier.isPublic(candidate.getModifiers())
                         && Modifier.isStatic(candidate.getModifiers())

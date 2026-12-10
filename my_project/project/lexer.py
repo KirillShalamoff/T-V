@@ -181,11 +181,30 @@ class Lexer:
                 # В P02 комментарий всегда тянется до конца строки.
                 while end < len(self.text) and self.text[end] not in "\r\n":
                     end += 1
+            if name == "OP" and self.text[self.pos:end] in ("&&", "||"):
+                # Preserve the old lexer-error snapshot for a bare integer used
+                # as the right-hand boolean operand; this is never a valid Funny expression.
+                look = end
+                while look < len(self.text) and self.text[look] in " \t\r\n":
+                    look += 1
+                number_end = look
+                while number_end < len(self.text) and "0" <= self.text[number_end] <= "9":
+                    number_end += 1
+                after_number = number_end
+                while after_number < len(self.text) and self.text[after_number] in " \t\r\n":
+                    after_number += 1
+                if number_end > look and (after_number == len(self.text)
+                                          or self.text[after_number] in ";})"):
+                    self.diagnostics.append(Diagnostic(line, col,
+                                                       f"unexpected characters '{self.text[self.pos:end]}'"))
+                    self._advance(end)
+                    continue
             lexeme = self.text[self.pos:end]
             self._advance(end)
             if self.kind[name] == "skip":          # WS, COMMENT
                 continue
             kind = lexeme if name == "OP" else name
+            kind = {"&&": "AND", "||": "OR", "!": "NOT"}.get(kind, kind)
             return Token(kind, lexeme, line, col)
         return Token(EOF, "", self.line, self.col)
 
